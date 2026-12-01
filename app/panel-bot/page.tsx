@@ -963,7 +963,7 @@ export default function PanelBot() {
                       <small>{hora(q.creada)} · {estadoCot(q.sitio)}{q.lote_id ? ` · ${q.lote_id}` : ""} · seguimientos {q.seguimientos}/3</small>
                       <div className="btns">
                         <a className="btn" href={link} target="_blank">Ver</a>
-                        {!q.sitio?.pagada && <button className="primario" disabled={ocupado} onClick={() => pagoAccion(q.id, "confirmar", sel || "", q.sitio?.total ?? q.total)}>✅ Confirmar pago</button>}
+                        {!q.sitio?.pagada && !q.cerrada && <button className="primario" disabled={ocupado} onClick={() => pagoAccion(q.id, "confirmar", sel || "", q.sitio?.total ?? q.total)}>✅ Confirmar pago</button>}
                         {!q.sitio?.pagada && q.sitio?.transferencia_aviso_en ? <button disabled={ocupado} onClick={() => pagoAccion(q.id, "rechazar", sel || "")}>❌ Rechazar</button> : null}
                         {!q.sitio?.pagada && q.sitio?.apartado_pago_id === "AVISO-SPEI" && !Number(q.sitio?.apartado_monto) ? <button disabled={ocupado} onClick={() => pagoAccion(q.id, "apartado", sel || "")}>🔒 Confirmar apartado</button> : null}
                         {!q.sitio?.pagada && !cerradaSel && <button disabled={ocupado} onClick={async () => { if (!window.confirm(`¿Mandarle el link de la ${q.id}? La conversación pasa a tu control.`)) return; const d = await accion({ accion: "enviar", canalId: sel, texto: `Te dejo tu cotización para que la revises y pagues cuando gustes: ${link}` }); if (d?.ok) { await cargarHilo(sel); await cargarLista(); } }}>Mandar link</button>}
