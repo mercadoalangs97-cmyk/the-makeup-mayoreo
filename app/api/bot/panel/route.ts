@@ -271,12 +271,19 @@ export async function GET(req: Request) {
       const canal = url.searchParams.get("canal") || "";
       if (!canal) return j({ error: "Falta canal" }, 400);
       // Ronda 1 (en paralelo): mensajes, conversación, cotizaciones del bot y compras (en caché).
-      const [{ data: msgs }, { data: conv }, { data: cbs }, compras] = await Promise.all([
+      const [{ data: msgs }, { data: conv }, { data: cbs }, compras, { data: progCfg }] = await Promise.all([
         sb.from("mk_mensajes").select("id,direccion,tipo,texto,media,por,creado,ext_id").eq("canal_id", canal).order("creado", { ascending: false }).limit(150),
         sb.from("mk_conversaciones").select("*").eq("canal_id", canal).maybeSingle(),
         sb.from("mk_cotizaciones").select("id,lote_id,total,link,creada,seguimientos,cerrada").eq("canal_id", canal).order("creada", { ascending: false }).limit(10),
         comprasPorTelefono(sb),
+        // (Bloque 2) Mensajes programados por el equipo: viven en mk_config.programados (los manda el bot).
+        sb.from("mk_config").select("valor").eq("clave", "programados").maybeSingle(),
       ]);
+      type Prog = { id: string; en: string; canalId: string; usuario: string; textos: string[]; indicacion?: string | null; estado: string; nota?: string; hecho?: string };
+      const programados = ((progCfg?.valor as Prog[] | null) || [])
+        .filter((p) => p.canalId === canal && (p.estado === "pendiente" || Date.now() - Date.parse(p.hecho || p.en) < 3 * 86400_000))
+        .sort((a, b) => a.en.localeCompare(b.en))
+        .slice(-10);
       // Ronda 2 (en paralelo): lo que depende de la conversación.
       const t = tel10(conv?.telefono);
       const idsCot = [...new Set([...(cbs || []).map((c) => c.id), ...(conv?.cotizacion_id ? [conv.cotizacion_id] : [])])];
@@ -291,7 +298,7 @@ export async function GET(req: Request) {
       const cotizaciones = (cbs || []).map((c) => ({ ...c, sitio: sitioPorId.get(c.id) || null }));
       // La clave de la ficha: el teléfono si lo hay (así la encuentra el bot), si no el canal.
       const ficha = (fichas || []).find((f) => f.clave === t) || (fichas || [])[0] || null;
-      return j({ mensajes: (msgs || []).reverse(), conversacion: conv, cotizacion, lote, clienta: ficha, claveFicha: t.length === 10 ? t : canal, cotizaciones, compras: cp ? { n: cp.n, total: cp.total, ultima: cp.ultima, detalle: cp.detalle.slice(0, 10) } : null });
+      return j({ mensajes: (msgs || []).reverse(), conversacion: conv, cotizacion, lote, clienta: ficha, claveFicha: t.length === 10 ? t : canal, cotizaciones, programados, compras: cp ? { n: cp.n, total: cp.total, ultima: cp.ultima, detalle: cp.detalle.slice(0, 10) } : null });
     }
     if (q === "clientes") {
       const [compras, { data: fichas }, { data: convs }] = await Promise.all([
@@ -329,7 +336,9 @@ export async function GET(req: Request) {
     }
     if (q === "config") {
       // Ajustes del panel (los escribe el bot por la acción "config"; aquí solo se leen).
-      const { data } = await sb.from("mk_config").select("clave,valor").in("clave", ["modo", "respuestas_rapidas", "etiquetas", "estilo", "reglas", "reglas_propuestas", "correcciones"]);
+      // Gasto de IA del día (lo lleva el bot en mk_config "gasto_ia:AAAA-MM-DD", fecha de México) y su tope.
+      const claveGasto = `gasto_ia:${new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" })}`;
+      const { data } = await sb.from("mk_config").select("clave,valor").in("clave", ["modo", "respuestas_rapidas", "etiquetas", "estilo", "reglas", "reglas_propuestas", "correcciones", "tope_ia_usd", "recompra_dias", claveGasto]);
       const cfg = new Map((data || []).map((r) => [r.clave as string, r.valor as unknown]));
       const etiquetas = (cfg.get("etiquetas") as typeof ETIQUETAS_DEFAULT | undefined) ?? ETIQUETAS_DEFAULT;
       const { error: sinCol } = await sb.from("mk_conversaciones").select("etiquetas").limit(1);
@@ -343,6 +352,14 @@ export async function GET(req: Request) {
         reglas_propuestas: (cfg.get("reglas_propuestas") as string[] | undefined) ?? [],
         correcciones: ((cfg.get("correcciones") as unknown[] | undefined) ?? []).length,
         bot_secret: Boolean(process.env.BOT_SECRET),
+        // Sin valor guardado, el bot usa 15 USD (MK_TOPE_IA_USD en Railway).
+        tope_ia_usd: Number(cfg.get("tope_ia_usd") ?? 15),
+        // (Bloque 2) Días tras una compra para invitar a ver lotes nuevos; null = lo de Railway (30).
+        recompra_dias: cfg.get("recompra_dias") == null ? null : Number(cfg.get("recompra_dias")),
+        gasto_ia_hoy: {
+          usd: Number((cfg.get(claveGasto) as { usd?: number } | undefined)?.usd ?? 0),
+          llamadas: Number((cfg.get(claveGasto) as { llamadas?: number } | undefined)?.llamadas ?? 0),
+        },
       });
     }
     if (q === "lotes") {
@@ -449,6 +466,11 @@ export async function POST(req: Request) {
     resuelto: "/admin/resuelto", reiniciar: "/admin/reiniciar", "borrar-prueba": "/admin/borrar-prueba", etiquetas: "/admin/etiquetas",
     config: "/admin/config", regla: "/admin/regla", "reglas-proponer": "/admin/reglas-proponer", reactivar: "/admin/reactivar",
     plantillas: "/admin/plantillas", plantilla: "/admin/plantilla", salud: "/admin/salud",
+    // (2-dic-2026, Bloque 1) Spam: el bot no contesta ni avisa.
+    ignorar: "/admin/ignorar",
+    // (3-dic-2026, Bloque 2) Indicarle al bot, retomar con indicación, mensajes programados, avisos y collage.
+    indicar: "/admin/indicar", retomar: "/admin/retomar", programar: "/admin/programar", "programado-cancelar": "/admin/programado-cancelar",
+    "no-molestar": "/admin/no-molestar", collage: "/admin/collage",
   };
   const ruta = rutas[accion];
   if (!ruta) return j({ error: "acción desconocida" }, 400);

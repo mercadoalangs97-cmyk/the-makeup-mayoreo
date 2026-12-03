@@ -13,11 +13,15 @@ type Conv = {
   // CRM (26-oct-2026)
   ultima_compra?: number | null; monto?: number | null; pagada?: boolean; apartado?: number; escalada_en?: string | null; motivo_escalacion?: string | null;
   etiquetas?: string[] | null;
+  // Spam (sql/03 del bot; sin la columna vale resumen.ignoradaEn).
+  ignorada?: boolean | null;
 };
 type Rapida = { t: string; x: string };
 type Etiqueta = { id: string; nombre: string; color: string };
 // Ajustes del panel (mk_config; se guardan por el bot con la acción "config").
-type Config = { modo: string; respuestas_rapidas: Rapida[]; etiquetas: Etiqueta[]; etiquetas_listas: boolean; estilo: { instrucciones: string }; reglas: string[]; reglas_propuestas: string[]; correcciones: number; bot_secret: boolean };
+type Config = { modo: string; respuestas_rapidas: Rapida[]; etiquetas: Etiqueta[]; etiquetas_listas: boolean; estilo: { instrucciones: string }; reglas: string[]; reglas_propuestas: string[]; correcciones: number; bot_secret: boolean; tope_ia_usd: number; gasto_ia_hoy: { usd: number; llamadas: number }; recompra_dias?: number | null };
+/** ¿La marcaron como spam? */
+const esIgnorada = (c: Conv | null | undefined) => Boolean(c?.ignorada || (c?.resumen as { ignoradaEn?: string | null } | null)?.ignoradaEn);
 type PlantillaMeta = { nombre: string; idioma: string; categoria: string; cuerpo: string; variables: number };
 type Kpis = { dias: number; conversaciones: number; nuevas: number; cotizadas: number; apartadas: number; pagadas: number; sin_atender: number; por_confirmar: number; ventas: number; n_ventas: number; ticket: number };
 type Clienta = { telefono: string; nombre: string | null; ciudad: string | null; notas: string | null; canal_id: string | null; ultimo_contacto: string | null; compras: number; total: number; ultima: number; primera?: number; detalle?: { total: number; fecha: number; que: string }[] };
@@ -135,7 +139,26 @@ function sonar() {
   } catch { /* sin audio */ }
 }
 type Msg = { id: number; direccion: "in" | "out"; tipo: string; texto: string | null; media: { lote_id?: string; url?: string; tg_file_id?: string; autor?: string; doc_url?: string; doc_nombre?: string } | null; por: string; creado: string; ext_id?: string | null };
-type HiloT = { mensajes: Msg[]; conversacion: Conv | null; cotizacion: Record<string, unknown> | null; lote: Lote | null; clienta?: Ficha; claveFicha?: string; cotizaciones?: CotChat[]; compras?: Compras; cargando?: boolean };
+type HiloT = { mensajes: Msg[]; conversacion: Conv | null; cotizacion: Record<string, unknown> | null; lote: Lote | null; clienta?: Ficha; claveFicha?: string; cotizaciones?: CotChat[]; compras?: Compras; programados?: Programado[]; cargando?: boolean };
+/** (Bloque 2) Mensaje programado por el equipo (mk_config.programados; lo manda el bot a su hora). */
+type Programado = { id: string; en: string; canalId: string; usuario: string; textos: string[]; indicacion?: string | null; estado: string; nota?: string; hecho?: string };
+/** (Bloque 2) Tema que el bot le pasó al equipo; puede haber varios abiertos por chat. */
+type Tema = { id: string; motivo: string; resumen: string; fecha: string; vence?: string; abierta?: boolean; cerradaEn?: string };
+type ResumenB2 = { escalacion?: { motivo: string; resumen: string; fecha: string; abierta?: boolean; vence?: string } | null; escalaciones?: Tema[]; indicacion?: { texto: string; en: string; por: string } | null; optOutEn?: string | null; optOutCita?: string | null };
+/** Temas abiertos (con la lista nueva o, en chats de antes, la escalación única). */
+function temasAbiertos(cv: Conv | null | undefined): Tema[] {
+  const r = (cv?.resumen ?? {}) as ResumenB2;
+  if (r.escalaciones?.length) return r.escalaciones.filter((t) => !t.cerradaEn);
+  return r.escalacion?.abierta ? [{ ...r.escalacion, id: r.escalacion.fecha }] : [];
+}
+const noMolestar = (cv: Conv | null | undefined) => Boolean((cv as { no_molestar?: boolean } | null)?.no_molestar || ((cv?.resumen ?? {}) as ResumenB2).optOutEn);
+const fechaB2 = (iso: string) => new Date(iso).toLocaleString("es-MX", { timeZone: "America/Mexico_City", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** "AAAA-MM-DDTHH:mm" en hora local del navegador, para <input type="datetime-local">. */
+function localInput(ms: number) {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 type Pend = { id: number; canal_id: string; texto: string; adjunto: { tipo: string; lote_id: string } | null; creado: string };
 type Lote = { id: string; nombre: string; piezas: number; precio: number; tipo: string; descripcion: string | null; fotos: { url: string }[]; estado: string; apartado_para: string | null; apartado_hasta: string | null; cotizacion_id: string | null; vendido_a: string | null; salida_registrada: boolean; creado_en: string };
 type Cot = { id: string; canal_id: string; lote_id: string | null; total: number | null; link: string | null; creada: string; seguimientos: number; cerrada: boolean; sitio: { cliente_nombre: string | null; total: number; vistas: number | null; pago_click_en: number | null; pagada: boolean | null; transferencia_aviso_en: number | null; apartado_monto: number | null; apartado_pago_id?: string | null } | null; web?: boolean };
@@ -181,6 +204,8 @@ export default function PanelBot() {
   const [filtroEtiqueta, setFiltroEtiqueta] = useState("");
   // Hilo: mensaje sugerido para reactivar y selector de plantillas (ventana cerrada).
   const [reactivarTxt, setReactivarTxt] = useState<string | null>(null);
+  // (Bloque 2) Formulario de mensaje programado del chat abierto.
+  const [prog, setProg] = useState<{ en: string; texto: string; tipo: "texto" | "indicacion" } | null>(null);
   const [plantillasMeta, setPlantillasMeta] = useState<PlantillaMeta[] | null>(null);
   const [plantillaSel, setPlantillaSel] = useState<{ nombre: string; params: string[] } | null>(null);
   const [dias, setDias] = useState(45);
@@ -338,7 +363,7 @@ export default function PanelBot() {
     cargarLista(); cargarLotes(); cargarCots(); cargarConfig();
   }, [token, cargarLista, cargarLotes, cargarCots, cargarConfig]);
   // Al cambiar de chat se cierran el mensaje de reactivar y el selector de plantillas.
-  useEffect(() => { setReactivarTxt(null); setPlantillaSel(null); }, [sel]);
+  useEffect(() => { setReactivarTxt(null); setPlantillaSel(null); setProg(null); }, [sel]);
   // ¿Hay panel nuevo? Cada 5 min (y al volver a la pestaña) se compara la versión; si cambió, se recarga
   // sola cuando no estás escribiendo, o te avisa.
   const [panelNuevo, setPanelNuevo] = useState(false);
@@ -531,6 +556,43 @@ export default function PanelBot() {
     if (r == null) return;
     await accionChat(canal, { accion: "resuelto", respuesta: r.trim() || null }, "✅ Tema resuelto");
   }
+  /* ---------- Bloque 2: temas, indicaciones, retomar, programados, avisos ---------- */
+  async function resolverTema(canal: string, t: Tema) {
+    const r = window.prompt(`Tema: ${t.motivo}\n${t.resumen.slice(0, 300)}\n\n¿Qué decidió el equipo? (opcional)\nSi lo escribes, el bot se lo dice a la clienta. Vacío = solo se marca resuelto.`, "");
+    if (r == null) return;
+    await accionChat(canal, { accion: "resuelto", temaId: t.id, respuesta: r.trim() || null }, "✅ Tema resuelto");
+  }
+  async function indicar(canal: string, actual?: string) {
+    const r = window.prompt("🧭 Indicarle al bot\n\nEl bot la sigue en sus siguientes respuestas con esta clienta (14 días o hasta que la quites). No le escribe nada ahora.\nEj.: «Ofrécele el lote L-120 a $1,800; ya lo acordó con Mar».", actual || "");
+    if (r == null || !r.trim()) return;
+    await accionChat(canal, { accion: "indicar", texto: r.trim() }, "🧭 Indicación guardada");
+  }
+  async function quitarIndicacion(canal: string) {
+    if (!window.confirm("¿Quitar la indicación? El bot deja de seguirla.")) return;
+    await accionChat(canal, { accion: "indicar", texto: "" }, "🧭 Indicación quitada");
+  }
+  async function retomar(canal: string) {
+    const r = window.prompt("▶️ Retomar con indicación\n\nEl chat vuelve al bot, se cierran los temas abiertos y el bot le escribe YA cumpliendo esto (si la ventana de 24 h está abierta). ¿Qué debe hacer el bot?", "");
+    if (r == null || !r.trim()) return;
+    await accionChat(canal, { accion: "retomar", texto: r.trim() }, "▶️ Vuelve al bot");
+  }
+  async function programar(canal: string) {
+    if (!prog) return;
+    const en = Date.parse(prog.en);
+    if (!Number.isFinite(en) || en < Date.now() - 60_000) { setAviso("❌ Elige una fecha futura"); return; }
+    if (!prog.texto.trim()) { setAviso("❌ Escribe el mensaje o la indicación"); return; }
+    const body = prog.tipo === "texto" ? { textos: [prog.texto.trim()] } : { indicacion: prog.texto.trim() };
+    const d = await accionChat(canal, { accion: "programar", en: new Date(en).toISOString(), ...body }, "⏰ Mensaje programado");
+    if (d?.ok) setProg(null);
+  }
+  async function cancelarProgramado(canal: string, id: string) {
+    if (!window.confirm("¿Cancelar este mensaje programado?")) return;
+    await accionChat(canal, { accion: "programado-cancelar", id }, "⏰ Programado cancelado");
+  }
+  async function permitirAvisos(canal: string) {
+    if (!window.confirm("Esta clienta pidió no recibir mensajes. ¿Volver a permitir seguimientos, recompra y recordatorios automáticos?\n\nHazlo solo si ella lo pidió.")) return;
+    await accionChat(canal, { accion: "no-molestar" }, "🔔 Avisos permitidos");
+  }
   async function reactivar(canal: string) {
     const d = await accion({ accion: "reactivar", canalId: canal });
     if (d?.texto) { setReactivarTxt(d.texto); setAviso(""); }
@@ -544,6 +606,10 @@ export default function PanelBot() {
   async function reiniciar(canal: string) {
     if (!window.confirm("¿Reiniciar esta conversación?\n\nEl bot la atiende de cero: olvida la cotización, el lote y lo anotado y ya no lee los mensajes anteriores (siguen aquí para el equipo). No borra cotizaciones del sitio.")) return;
     await accionChat(canal, { accion: "reiniciar" }, "🗑 Conversación reiniciada");
+  }
+  async function ignorar(canal: string, quitar: boolean) {
+    if (!quitar && !window.confirm("¿Ignorar esta conversación (spam)?\n\nEl bot deja de contestarle, se quitan sus propuestas y ya no llegan avisos ni seguimientos de este chat. Se puede quitar después.")) return;
+    await accionChat(canal, { accion: "ignorar", op: quitar ? "quitar" : "ignorar" }, quitar ? "✅ Ya no se ignora" : "🚫 Conversación ignorada");
   }
   async function borrarPrueba(canal: string) {
     if (!window.confirm("¿Borrar esta conversación de PRUEBA por completo?\n\nSe borran sus mensajes, propuestas y cotizaciones del bot. No se puede deshacer.")) return;
@@ -790,29 +856,83 @@ export default function PanelBot() {
                       {cv?.estado !== "escalada" && <button onClick={() => estado(sel, "escalada")} title="El bot se calla; tú contestas">🙋 Tomar control</button>}
                       {cv?.estado === "escalada" && <button onClick={() => { if (window.confirm("¿Devolver al bot?\n\nEl bot leyó todo lo que pasó mientras lo llevabas (lo que escribió la clienta, lo que le dijiste y lo que hiciste) y contesta en unos minutos solo lo que quedó pendiente. Si le prometiste algo que el bot no sabe (fotos, tonos), mejor contesta tú.")) estado(sel, "bot"); }} title="El bot vuelve con todo el contexto y contesta lo que quedó pendiente">🤖 Devolver al bot</button>}
                       {cv?.estado === "pausada" && <button onClick={() => { if (window.confirm("¿Reanudar el bot en esta conversación?\n\nContesta lo que la clienta dejó pendiente mientras estuvo pausada, con todo el contexto.")) estado(sel, "bot"); }} title="El bot vuelve a contestar">▶️ Reanudar</button>}
-                      {Boolean((cv?.resumen as { escalacion?: { abierta?: boolean } } | null)?.escalacion?.abierta) && <button onClick={() => resuelto(sel)} title="Lo que el bot le avisó al equipo ya quedó: el bot lo cumple con la clienta">✅ Resuelto</button>}
+                      {temasAbiertos(cv).length > 0 && <button onClick={() => resuelto(sel)} title={temasAbiertos(cv).length > 1 ? "Cierra TODOS los temas abiertos (abajo puedes cerrar uno por uno)" : "Lo que el bot le avisó al equipo ya quedó: el bot lo cumple con la clienta"}>✅ Resuelto{temasAbiertos(cv).length > 1 ? ` (${temasAbiertos(cv).length})` : ""}</button>}
                       <button className="ver-ficha" onClick={() => setVerFicha(true)}>👤 Ficha</button>
                       <details className="pb-mas">
                         <summary>Más ▾</summary>
                         <div>
                           {cv?.estado !== "pausada" && <button onClick={() => estado(sel, "pausada")} title="Nadie le contesta; el bot sigue leyendo para retomar con contexto">⏸ Pausar</button>}
                           <button onClick={() => atendida(sel)} title="Ya no necesita respuesta (p. ej. un «gracias»): quita la campana">👌 Atendida</button>
+                          <button onClick={() => indicar(sel, ((cv?.resumen ?? {}) as ResumenB2).indicacion?.texto)} title="Una instrucción que el bot sigue en sus siguientes respuestas con esta clienta">🧭 Indicarle al bot</button>
+                          {cv?.estado !== "bot" && <button onClick={() => retomar(sel)} title="Devuelve el chat al bot con una instrucción y el bot le escribe ya cumpliéndola">▶️ Retomar con indicación</button>}
+                          <button onClick={() => setProg({ en: localInput(Date.now() + 3600_000), texto: "", tipo: "texto" })} title="El bot lo manda a la hora que elijas (con plantilla si la ventana ya cerró)">⏰ Programar mensaje</button>
+                          {noMolestar(cv) && <button onClick={() => permitirAvisos(sel)} title="Pidió no recibir mensajes: vuelve a permitir seguimientos y avisos">🔔 Permitir avisos</button>}
                           <button onClick={() => accionChat(sel, { accion: "seguimiento" }, "📨 Seguimiento pedido")} title="El bot le escribe ya para retomar la cotización (solo si la atiende el bot)">📨 Seguimiento ahora</button>
                           {!cerrada && <button onClick={() => reactivar(sel)} title="El bot sugiere un mensaje corto para reabrir la plática; lo editas y lo mandas tú">⏰ Reactivar</button>}
                           <button onClick={() => reiniciar(sel)} title="El bot empieza de cero con esta clienta (no borra mensajes)">🗑 Reiniciar</button>
+                          {esIgnorada(cv)
+                            ? <button onClick={() => ignorar(sel, true)} title="Vuelve a atenderla el bot">✅ Quitar ignorar</button>
+                            : <button className="peligro" onClick={() => ignorar(sel, false)} title="Spam: el bot no le contesta y no hay avisos ni seguimientos">🚫 Ignorar (spam)</button>}
                           {((cv?.etiquetas || []).includes("prueba") || sel.startsWith("tg:")) && <button className="peligro" onClick={() => borrarPrueba(sel)} title="Borra por completo una conversación de prueba">🗑 Borrar prueba</button>}
                         </div>
                       </details>
                     </div>
                   </div>
-                  {sr != null && (
-                    <div className="pb-banda">
-                      🔔 Te escribió hace <b>{duracion(sr)}</b> y nadie le ha contestado{cv?.estado === "bot" ? " (el bot no respondió: revisa o tómala)" : ""}.
-                      <button onClick={() => atendida(sel)}>👌 No necesita respuesta</button>
-                    </div>
-                  )}
-                  {cv?.estado === "pausada" && <div className="pb-banda gris">⏸ Pausada: nadie le contesta, pero el bot sigue leyendo (guarda comprobantes y datos). Al reanudar contesta con todo el contexto.</div>}
-                  {cv?.estado === "escalada" && <div className="pb-banda gris">🙋 En control del equipo: el bot no escribe, pero lee todo para retomar cuando lo devuelvas.</div>}
+                  {/* Todas las bandas van en UN contenedor: la cuadrícula del hilo espera una sola fila aquí. */}
+                  <div className="pb-bandas">
+                    {sr != null && (
+                      <div className="pb-banda">
+                        🔔 Te escribió hace <b>{duracion(sr)}</b> y nadie le ha contestado{cv?.estado === "bot" ? " (el bot no respondió: revisa o tómala)" : ""}.
+                        <button onClick={() => atendida(sel)}>👌 No necesita respuesta</button>
+                      </div>
+                    )}
+                    {cv?.estado === "pausada" && <div className="pb-banda gris">⏸ Pausada: nadie le contesta, pero el bot sigue leyendo (guarda comprobantes y datos). Al reanudar contesta con todo el contexto.</div>}
+                    {cv?.estado === "escalada" && <div className="pb-banda gris">🙋 En control del equipo: el bot no escribe, pero lee todo para retomar cuando lo devuelvas.</div>}
+                    {noMolestar(cv) && (
+                      <div className="pb-banda gris">
+                        🔕 Pidió no recibir mensajes{((cv?.resumen ?? {}) as ResumenB2).optOutCita ? <> («{String(((cv?.resumen ?? {}) as ResumenB2).optOutCita).slice(0, 80)}»)</> : null}: no le sale nada automático. Si escribe, se le contesta normal.
+                        <button onClick={() => permitirAvisos(sel)}>🔔 Permitir avisos</button>
+                      </div>
+                    )}
+                    {temasAbiertos(cv).length > 0 && (
+                      <div className="pb-banda b2-temas">
+                        <b>Temas para el equipo ({temasAbiertos(cv).length}):</b>
+                        {temasAbiertos(cv).map((t) => (
+                          <span key={t.id} className="b2-tema" title={t.resumen}>
+                            {t.motivo}{t.vence ? ` · prometido ${fechaB2(t.vence)}` : ""} · {t.resumen.slice(0, 90)}
+                            <button onClick={() => resolverTema(sel, t)} title="Marcar resuelto solo este tema">✅</button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {((cv?.resumen ?? {}) as ResumenB2).indicacion?.texto && (
+                      <div className="pb-banda b2-ind">
+                        🧭 Indicación al bot ({((cv?.resumen ?? {}) as ResumenB2).indicacion!.por}, {fechaB2(((cv?.resumen ?? {}) as ResumenB2).indicacion!.en)}): <i>{((cv?.resumen ?? {}) as ResumenB2).indicacion!.texto.slice(0, 220)}</i>
+                        <button onClick={() => indicar(sel, ((cv?.resumen ?? {}) as ResumenB2).indicacion?.texto)}>✏️</button>
+                        <button onClick={() => quitarIndicacion(sel)}>✖ Quitar</button>
+                      </div>
+                    )}
+                    {(hilo.programados || []).filter((p) => p.estado === "pendiente" || p.estado === "fallo").map((p) => (
+                      <div key={p.id} className="pb-banda gris">
+                        ⏰ {p.estado === "pendiente" ? "Programado" : "No salió"} para el {fechaB2(p.en)} ({p.usuario}): <i>{(p.textos[0] || `indicación: ${p.indicacion || ""}`).slice(0, 140)}</i>{p.nota ? ` · ${p.nota}` : ""}
+                        {p.estado === "pendiente" && <button onClick={() => cancelarProgramado(sel, p.id)}>✖ Cancelar</button>}
+                      </div>
+                    ))}
+                    {prog && (
+                      <div className="pb-banda gris b2-prog">
+                        <b>⏰ Programar</b>
+                        <input type="datetime-local" value={prog.en} onChange={(e) => setProg({ ...prog, en: e.target.value })} />
+                        <select value={prog.tipo} onChange={(e) => setProg({ ...prog, tipo: e.target.value as "texto" | "indicacion" })}>
+                          <option value="texto">Mensaje tal cual</option>
+                          <option value="indicacion">Indicación (el bot escribe)</option>
+                        </select>
+                        <textarea rows={2} value={prog.texto} placeholder={prog.tipo === "texto" ? "Lo que le llega a la clienta, a tu nombre" : "Qué debe hacer el bot a esa hora"} onChange={(e) => setProg({ ...prog, texto: e.target.value })} />
+                        <button onClick={() => programar(sel)} disabled={ocupado}>Guardar</button>
+                        <button onClick={() => setProg(null)}>Cancelar</button>
+                        <small>Sale de 9 a 21 h. Si la ventana de 24 h ya cerró, sale la plantilla «retomar» y el texto se lo dice el bot cuando conteste.</small>
+                      </div>
+                    )}
+                  </div>
                   <div className="pb-msgs" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); adjuntar(e.dataTransfer.files?.[0]); }}>
                     {hilo.cargando && !hilo.mensajes.length && <p className="pb-vacio">Cargando mensajes…</p>}
                     {hilo.mensajes.map((m) => {
@@ -1187,7 +1307,9 @@ function Ajustes({ config, accion, recargar, ocupado }: { config: Config; accion
   const [nuevaRegla, setNuevaRegla] = useState("");
   const [salud, setSalud] = useState<Record<string, unknown> | null>(null);
   const [msg, setMsg] = useState("");
-  useEffect(() => { setEstilo(config.estilo.instrucciones); setRapidas(config.respuestas_rapidas); setEtiq(config.etiquetas); }, [config]);
+  const [tope, setTope] = useState(String(config.tope_ia_usd));
+  const [recompra, setRecompra] = useState(String(config.recompra_dias ?? ""));
+  useEffect(() => { setEstilo(config.estilo.instrucciones); setRapidas(config.respuestas_rapidas); setEtiq(config.etiquetas); setTope(String(config.tope_ia_usd)); setRecompra(String(config.recompra_dias ?? "")); }, [config]);
   const guardar = async (clave: string, valor: unknown, ok: string) => { const d = await accion({ accion: "config", clave, valor }); if (d?.ok) { setMsg("✅ " + ok); await recargar(); } };
   const regla = async (op: string, texto: string, ok: string) => { const d = await accion({ accion: "regla", op, texto }); if (d?.ok) { setMsg("✅ " + ok); await recargar(); } };
   const mover = (i: number, d: number) => setRapidas((l) => { const n = [...l]; const j = i + d; if (j < 0 || j >= n.length) return l; [n[i], n[j]] = [n[j], n[i]]; return n; });
@@ -1206,8 +1328,32 @@ function Ajustes({ config, accion, recargar, ocupado }: { config: Config; accion
             <li>Base de datos: {salud.base ? "conectada" : "SIN base"}</li>
             <li>IA: {String(salud.ia)}</li>
             <li>Catálogo del sitio: {String(salud.catalogo)}</li>
+            {salud.numero != null && <li>Número de WhatsApp: {String(salud.numero)}</li>}
+            {salud.gastoHoy != null && <li>Gasto de IA hoy: US${Number(salud.gastoHoy).toFixed(2)} de US${Number(salud.topeIaUsd).toFixed(2)} ({String(salud.llamadasHoy)} llamadas)</li>}
           </ul>
         )}
+      </div>
+
+      <div className="pb-caja-aj">
+        <h3>Gasto de IA</h3>
+        <p>
+          Hoy: <b>US${config.gasto_ia_hoy.usd.toFixed(2)}</b> en {config.gasto_ia_hoy.llamadas} llamadas
+          {config.tope_ia_usd > 0 ? <> · {Math.round((config.gasto_ia_hoy.usd / config.tope_ia_usd) * 100)} % del tope</> : " · sin tope"}.
+          Al 80 % llega un aviso a Telegram; al 100 % el bot deja de usar la IA por el resto del día y los chats pasan al equipo.
+        </p>
+        <label>Tope diario (USD):{" "}
+          <input type="number" min={0} max={500} step={1} value={tope} onChange={(e) => setTope(e.target.value)} style={{ width: 90 }} />
+        </label>{" "}
+        <button className="primario" disabled={ocupado || Number(tope) === config.tope_ia_usd || !(Number(tope) >= 0)} onClick={() => guardar("tope_ia_usd", Number(tope), "Tope de IA guardado")}>Guardar tope</button>
+      </div>
+
+      <div className="pb-caja-aj">
+        <h3>Recompra</h3>
+        <p>A las clientas que compraron hace estos días el bot las invita a ver los lotes nuevos (una vez por compra, de lunes a sábado de 10 a 19 h, nunca a quien pidió no recibir mensajes o tiene una cotización o apartado abiertos). Vacío = 30 días.</p>
+        <label>Días después de la compra:{" "}
+          <input type="number" min={7} max={180} step={1} value={recompra} placeholder="30" onChange={(e) => setRecompra(e.target.value)} style={{ width: 90 }} />
+        </label>{" "}
+        <button className="primario" disabled={ocupado || (recompra !== "" && !(Number(recompra) >= 7 && Number(recompra) <= 180)) || String(config.recompra_dias ?? "") === recompra} onClick={() => guardar("recompra_dias", recompra === "" ? 0 : Number(recompra), "Días de recompra guardados")}>Guardar</button>
       </div>
 
       <div className="pb-caja-aj">
@@ -1348,6 +1494,14 @@ const estilos = `
   .pb-banda { background: #fee2e2; color: #9f1239; padding: 8px 14px; font-size: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #fecdd3; }
   .pb-banda button { padding: 4px 10px; font-size: 13px; }
   .pb-banda.gris { background: #f3f0ec; color: #5b4a44; border-bottom-color: #e7ded6; }
+  .pb-bandas { display: grid; min-width: 0; }
+  .pb-banda.b2-temas { background: #fff7e6; color: #7c4a03; border-bottom-color: #fde3b0; }
+  .b2-tema { background: #fff; border: 1px solid #f5d08a; border-radius: 10px; padding: 2px 4px 2px 8px; display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+  .b2-tema button { padding: 1px 6px; }
+  .pb-banda.b2-ind { background: #eef2ff; color: #3730a3; border-bottom-color: #c7d2fe; }
+  .b2-prog input, .b2-prog select, .b2-prog textarea { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid #d4b8a8; border-radius: 8px; background: #fff; }
+  .b2-prog textarea { flex: 1 1 260px; min-width: 200px; }
+  .b2-prog small { flex-basis: 100%; color: #8a7068; }
   .pb-sel-etq { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid #d4b8a8; border-radius: 10px; background: #fff; }
   .pb-etiq { display: flex; flex-wrap: wrap; gap: 5px; } .pb-etiq button { padding: 3px 10px; font-size: 12px; border-radius: 999px; background: #fff; }
   .pb-mas button.peligro { border-color: #e11d48; color: #be123c; }

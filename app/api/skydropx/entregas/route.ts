@@ -26,7 +26,7 @@ async function revisar() {
   const desde = Date.now() - 30 * 24 * 3600 * 1000;
   const { data: ordenes, error } = await sb
     .from("ordenes_web")
-    .select("id, envio, enviado, enviado_en")
+    .select("id, envio, enviado, enviado_en, guia_tracking")
     .like("status", "pagado%")
     .gte("fecha_pago", desde)
     .not("guia_tracking", "is", null)
@@ -40,6 +40,8 @@ async function revisar() {
 
   const entregados: Array<{ id: string; entregado_en: number }> = [];
   const errores: Array<{ id: string; error: string }> = [];
+  // (Bloque 2) Estado de rastreo de cada guía revisada: el bot avisa excepciones, devoluciones y retrasos.
+  const estados: Array<{ id: string; tracking: string | null; status: string | null; enviado_en: number | null; paqueteria: string | null }> = [];
   for (const o of pend) {
     const e = o.envio as Record<string, unknown>;
     try {
@@ -51,6 +53,13 @@ async function revisar() {
       const j = await res.json();
       const pkg = ((j.included || []).find((i: Record<string, unknown>) => i.type === "package")
         ?.attributes || {}) as Record<string, unknown>;
+      estados.push({
+        id: o.id,
+        tracking: (o.guia_tracking as string | null) || (pkg.tracking_number as string | null) || null,
+        status: pkg.tracking_status ? String(pkg.tracking_status) : null,
+        enviado_en: Number(o.enviado_en) || Date.parse(String(o.enviado_en || "")) || null,
+        paqueteria: (e.guia_paqueteria as string) || null,
+      });
       if (!entregado(String(pkg.tracking_status || ""))) continue;
       const cuando = Date.parse(String(pkg.updated_at || "")) || Date.now();
       await sb
@@ -65,7 +74,7 @@ async function revisar() {
       errores.push({ id: o.id, error: String(err) });
     }
   }
-  return { revisados: pend.length, entregados, errores };
+  return { revisados: pend.length, entregados, errores, estados };
 }
 
 export async function POST(req: Request) {
