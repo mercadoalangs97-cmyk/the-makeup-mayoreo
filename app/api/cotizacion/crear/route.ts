@@ -80,6 +80,9 @@ export async function POST(req: Request) {
     /** Bot vendedor: secreto compartido y quién cotiza (bot:tg:123). */
     botSecret?: string;
     creadaPor?: string;
+    /** Contra entrega en CDMX/Edomex (bot, auditoría 3-dic-2026): sin paquetería ni costo de envío; se paga el
+     *  10 % de anticipo por transferencia y el resto al entregar en el punto elegido. */
+    contraEntrega?: { punto?: string };
   };
   try {
     body = await req.json();
@@ -173,7 +176,19 @@ export async function POST(req: Request) {
     parcels = resuelto.parcels;
   }
 
+  // Contra entrega: solo CDMX (01000-16999) y Edomex (50000-57999) y en los dos puntos de entrega.
+  const PUNTOS_CE = ["Bosques de Aragón", "colonia Sinatel"];
+  const puntoCE = body.contraEntrega ? PUNTOS_CE.find((p) => p === body.contraEntrega?.punto) : undefined;
+  if (body.contraEntrega) {
+    const n = Number(envio.cp);
+    const zonaOk = (n >= 1000 && n <= 16999) || (n >= 50000 && n <= 57999);
+    if (!puntoCE) return json({ error: "Contra entrega: el punto debe ser " + PUNTOS_CE.join(" o ") + "." }, 400);
+    if (!zonaOk) return json({ error: "Contra entrega solo aplica en CDMX y Estado de México." }, 400);
+    if (!resuelto.items.some((i) => i.tipo !== "producto")) return json({ error: "Contra entrega es solo para lotes." }, 400);
+  }
+
   try {
+    if (puntoCE) throw new Error("contra_entrega");
     if (!parcels.length) throw new Error("sin_caja");
     const todas = await cotizarEnvioReal(
       { cp: envio.cp, estado: envio.estado, ciudad: envio.ciudad, colonia: envio.colonia },
@@ -193,6 +208,13 @@ export async function POST(req: Request) {
     // Si Skydropx falla, la cotización se crea sin envío y se avisa.
   }
 
+  if (puntoCE) {
+    costo = 0;
+    paqueteria = `Contra entrega (${puntoCE})`;
+    servicio = "contra-entrega";
+    servicioCode = "contra-entrega";
+    dias = null;
+  }
   const total = subtotal - descuento + costo;
 
   const sb = createAdminSupabase();
@@ -205,7 +227,7 @@ export async function POST(req: Request) {
     cliente_nombre: (body.clienteNombre || envio.nombre).trim().slice(0, 60),
     // Guardamos la caja usada: al generar la guía se reutiliza la misma medida
     // con la que se cotizó, para que el costo no cambie.
-    envio: paqueteUsado ? { ...envio, paquete: paqueteUsado } : envio,
+    envio: { ...envio, ...(paqueteUsado ? { paquete: paqueteUsado } : {}), ...(puntoCE ? { contra_entrega: puntoCE } : {}) },
     envio_costo: costo,
     envio_paqueteria: paqueteria,
     envio_servicio: servicio,
@@ -253,7 +275,8 @@ export async function POST(req: Request) {
       envio_paqueteria: paqueteria,
       envio_dias: dias,
       total,
-      sin_envio: costo === 0,
+      sin_envio: costo === 0 && !puntoCE,
+      contra_entrega: puntoCE ?? null,
     });
   }
 
@@ -287,6 +310,7 @@ export async function POST(req: Request) {
     envio_paqueteria: paqueteria,
     envio_dias: dias,
     total,
-    sin_envio: costo === 0,
+    sin_envio: costo === 0 && !puntoCE,
+    contra_entrega: puntoCE ?? null,
   });
 }

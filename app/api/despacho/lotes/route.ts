@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerSupabase } from "../../../lib/supabase";
-import { lotesDePedidos } from "../../../lib/despachoLotes";
+import { lotesDePedidos, extrasDePedidos } from "../../../lib/despachoLotes";
 
 // Despacho (panel de inventario): qué lote CON FOTO escogió la clienta de cada
 // pedido, con sus fotos, para armarlo igualito. La tabla mk_lotes no se puede
@@ -43,6 +43,8 @@ export async function POST(req: Request) {
     return json({ error: "JSON inválido" }, 400);
   }
   if (!(await usuarioValido(body.token))) return json({ error: "Sesión no válida." }, 401);
-  return json({ lotes: await lotesDePedidos(body.ids || []) });
+  // `extras`: personalización pagada y contra entrega de cada pedido (auditoría del bot, 3-dic-2026).
+  const [lotes, extras] = await Promise.all([lotesDePedidos(body.ids || []), extrasDePedidos(body.ids || []).catch(() => ({}))]);
+  return json({ lotes, extras });
 }
 

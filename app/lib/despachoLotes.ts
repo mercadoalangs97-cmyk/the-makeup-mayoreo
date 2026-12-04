@@ -67,3 +67,50 @@ export async function lotesDePedidos(entrada: string[]): Promise<Record<string, 
   }
   return out;
 }
+
+// Auditoría del bot (3-dic-2026, Cristi): la personalización PAGADA ($250 "Armar con: …") y la contra entrega no
+// llegaban al Despacho. Se sacan del pedido y de su cotización: renglón con "Armar con: …" en la descripción,
+// nombre "(con …)" / "(con prioridad a …)", o descuento_motivo "Enfoque pedido: …".
+export type ExtraPedido = { personalizacion: string | null; contraEntrega: string | null };
+
+type Renglon = { nombre?: string | null; descripcion?: string | null; tipo?: string | null };
+export function personalizacionDe(items: Renglon[] | null | undefined, motivo?: string | null): string | null {
+  const out: string[] = [];
+  for (const i of items || []) {
+    const d = /Armar con:\s*([^.]+)/i.exec(i.descripcion || "")?.[1];
+    if (d) { out.push(d.trim()); continue; }
+    if (i.tipo === "producto") continue;
+    const p = /\((?:con\s+)?((?:prioridad|m[aá]s|enfoque|sin|solo|puro|tonos)[^)]*)\)/i.exec(i.nombre || "")?.[1];
+    if (p) out.push(p.trim());
+  }
+  const m = /Enfoque pedido:\s*(.+)/i.exec(motivo || "")?.[1];
+  if (m && !out.some((x) => x.toLowerCase() === m.trim().toLowerCase())) out.push(m.trim());
+  return out.length ? [...new Set(out)].join(" · ") : null;
+}
+
+export async function extrasDePedidos(entrada: string[]): Promise<Record<string, ExtraPedido>> {
+  const ids = [...new Set(entrada.map(String).filter((x) => /^[0-9a-f-]{8,40}$/i.test(x)))].slice(0, 100);
+  if (!ids.length) return {};
+  const sb = createAdminSupabase();
+  const { data: ords } = await sb.from("ordenes_web").select("id,items,envio").in("id", ids);
+  const cotDe = new Map<string, string>();
+  for (const o of ords || []) {
+    const cot = String(((o.envio || {}) as Record<string, unknown>).cotizacion || "").trim();
+    if (cot) cotDe.set(o.id, cot);
+  }
+  const cots = [...new Set(cotDe.values())];
+  const { data: filas } = cots.length
+    ? await sb.from("cotizaciones").select("id,items,descuento_motivo,envio,envio_paqueteria").in("id", cots)
+    : { data: [] as { id: string; items: unknown; descuento_motivo: string | null; envio: unknown; envio_paqueteria: string | null }[] };
+  const cotPorId = new Map((filas || []).map((c) => [c.id, c]));
+  const out: Record<string, ExtraPedido> = {};
+  for (const o of ords || []) {
+    const c = cotDe.get(o.id) ? cotPorId.get(cotDe.get(o.id)!) : undefined;
+    const perso = personalizacionDe([...(((o.items || []) as Renglon[])), ...((c?.items || []) as Renglon[])], c?.descuento_motivo);
+    const envO = (o.envio || {}) as Record<string, unknown>;
+    const envC = (c?.envio || {}) as Record<string, unknown>;
+    const ce = String(envO.contra_entrega || envC.contra_entrega || "").trim() || (/^contra entrega/i.test(String(c?.envio_paqueteria || "")) ? String(c?.envio_paqueteria) : "");
+    if (perso || ce) out[o.id] = { personalizacion: perso, contraEntrega: ce || null };
+  }
+  return out;
+}

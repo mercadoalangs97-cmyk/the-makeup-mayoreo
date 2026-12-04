@@ -284,7 +284,7 @@ export default function CotizacionPago({ c }: { c: CotData }) {
               {c.ciudad ? ` a ${c.ciudad}` : ""}
               {c.envioDias != null ? ` (${c.envioDias} días hábiles)` : ""}
             </span>
-            <b>{c.envioCosto > 0 ? fmx(c.envioCosto) : "Por confirmar"}</b>
+            <b>{c.envioCosto > 0 ? fmx(c.envioCosto) : /^contra entrega/i.test(c.envioPaqueteria) ? "Sin costo" : "Por confirmar"}</b>
           </div>
           <div className="cot-d-row cot-d-total">
             <span>Total a pagar</span>
