@@ -1,4 +1,5 @@
 "use client";
+import { LOTES } from "@/app/lib/lotes";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -162,6 +163,82 @@ function localInput(ms: number) {
 type Pend = { id: number; canal_id: string; texto: string; adjunto: { tipo: string; lote_id: string } | null; creado: string };
 type Lote = { id: string; nombre: string; piezas: number; precio: number; tipo: string; descripcion: string | null; fotos: { url: string }[]; estado: string; apartado_para: string | null; apartado_hasta: string | null; cotizacion_id: string | null; vendido_a: string | null; salida_registrada: boolean; creado_en: string };
 type Cot = { id: string; canal_id: string; lote_id: string | null; total: number | null; link: string | null; creada: string; seguimientos: number; cerrada: boolean; sitio: { cliente_nombre: string | null; total: number; vistas: number | null; pago_click_en: number | null; pagada: boolean | null; transferencia_aviso_en: number | null; apartado_monto: number | null; apartado_pago_id?: string | null } | null; web?: boolean };
+
+/**
+ * Orden de la pestaña Lotes (para ver de un vistazo qué falta armar): labiales, solo e.l.f. y surtidos, cada uno de
+ * menos a más piezas; al final los vendidos y retirados. Un tamaño que ya se ha manejado y hoy no tiene
+ * ninguno disponible sale con 0.
+ */
+function gruposDeLotes(lotes: Lote[]) {
+  const num = (id: string) => Number(id.replace(/\D/g, "")) || 0;
+  const fuera = (l: Lote) => l.estado === "vendido" || l.estado === "retirado";
+  const tipos = [{ t: "Labiales", es: (l: Lote) => l.tipo === "labiales" }, { t: "Solo e.l.f.", es: (l: Lote) => l.tipo === "elf" }, { t: "Surtidos", es: (l: Lote) => l.tipo !== "labiales" && l.tipo !== "elf" }];
+  const grupos = tipos.flatMap(({ t, es }) => {
+    const deTipo = lotes.filter(es);
+    return [...new Set(deTipo.map((l) => l.piezas))].sort((a, b) => a - b).map((pz) => {
+      const items = deTipo.filter((l) => l.piezas === pz && !fuera(l)).sort((a, b) => num(b.id) - num(a.id));
+      return { clave: `${t}-${pz}`, titulo: `${t} de ${pz}`, disponibles: items.filter((l) => l.estado === "disponible").length as number | null, items };
+    });
+  });
+  const cerrados = lotes.filter(fuera).sort((a, b) => Number(a.estado === "retirado") - Number(b.estado === "retirado") || num(b.id) - num(a.id));
+  if (cerrados.length) grupos.push({ clave: "cerrados", titulo: "Vendidos y retirados", disponibles: null, items: cerrados });
+  return grupos;
+}
+
+/** Precio de la lista para ese tipo y tamaño. Solo e.l.f. no tiene precio de lista: se escribe. */
+const precioDeLista = (tipo: string, piezas: number) => tipo === "elf" ? null : LOTES.find((l) => l.piezas === piezas && (tipo === "labiales" ? l.tipo === "labiales" : l.tipo !== "labiales"))?.precio ?? null;
+const MARCAS_LOTE = ["e.l.f.", "NYX", "Maybelline", "L'Oréal", "Pixi", "Starface", "Revlon", "Milani", "CoverGirl", "Wet n Wild"];
+
+/** Alta de un lote armado desde la pestaña Lotes (11-dic-2026): foto, tipo, piezas, precio y marcas. */
+function NuevoLote({ subir, crear, ocupado }: { subir: (f: File) => Promise<string>; crear: (d: Record<string, unknown>) => Promise<boolean>; ocupado: boolean }) {
+  const [abierto, setAbierto] = useState(false);
+  const [tipo, setTipo] = useState("mixto");
+  const [piezas, setPiezas] = useState("");
+  const [precio, setPrecio] = useState("");
+  const [marcas, setMarcas] = useState<string[]>([]);
+  const [foto, setFoto] = useState<{ f: File; vista: string } | null>(null);
+  const [subiendo, setSubiendo] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => () => { if (foto) URL.revokeObjectURL(foto.vista); }, [foto]);
+  const ponerLista = (t: string, pz: string) => { const x = precioDeLista(t, Number(pz)); setPrecio(x ? String(x) : ""); };
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    if (subiendo) return;
+    const pz = Number(piezas), pr = Number(precio);
+    if (!foto) return setError("Falta la foto del lote");
+    if (!Number.isInteger(pz) || pz < 1) return setError("Falta cuántas piezas trae");
+    if (!(pr > 0)) return setError("Falta el precio");
+    if (tipo !== "elf" && !marcas.length) return setError("Elige al menos una marca: el bot se las dice a la clienta");
+    setError(""); setSubiendo(true);
+    try {
+      const url = await subir(foto.f);
+      const lista = tipo === "elf" ? ["e.l.f."] : marcas;
+      const descripcion = `${tipo === "labiales" ? `${pz} de labios · ` : tipo === "elf" ? "Solo " : ""}${lista.join(", ")}`;
+      // Se cierra y limpia solo si quedó guardado.
+      if (await crear({ tipo, piezas: pz, precio: pr, descripcion, fotos: [url] })) { setFoto(null); setPiezas(""); setPrecio(""); setMarcas([]); setAbierto(false); }
+      else setError("No se guardó el lote. Revisa el aviso de arriba e inténtalo otra vez.");
+    } catch (x) { setError((x as Error).message); } finally { setSubiendo(false); }
+  }
+  if (!abierto) return <div className="pb-nuevo"><button className="primario" onClick={() => setAbierto(true)}>➕ Agregar lote</button></div>;
+  return (
+    <form className="pb-nuevo abierto" onSubmit={guardar}>
+      <label className="foto">
+        {foto ? <img src={foto.vista} alt="Foto del lote" /> : <span>📷 Elegir foto</span>}
+        <input type="file" accept="image/*" aria-label="Foto del lote" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFoto({ f, vista: URL.createObjectURL(f) }); e.target.value = ""; }} />
+      </label>
+      <div className="campos">
+        <div className="fila">
+          <label>Tipo<select value={tipo} onChange={(e) => { setTipo(e.target.value); ponerLista(e.target.value, piezas); }}><option value="mixto">Surtido</option><option value="labiales">Labiales</option><option value="elf">Solo e.l.f.</option></select></label>
+          <label>Piezas<input type="number" inputMode="numeric" min={1} max={1000} value={piezas} onChange={(e) => { setPiezas(e.target.value); ponerLista(tipo, e.target.value); }} /></label>
+          <label>Precio<input type="number" inputMode="numeric" min={1} value={precio} onChange={(e) => setPrecio(e.target.value)} /></label>
+        </div>
+        {tipo !== "elf" && <div className="marcas">{MARCAS_LOTE.map((m) => <label key={m}><input type="checkbox" checked={marcas.includes(m)} onChange={() => setMarcas((v) => v.includes(m) ? v.filter((x) => x !== m) : [...v, m])} /> {m}</label>)}</div>}
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="fila"><button className="primario" type="submit" disabled={subiendo || ocupado}>{subiendo ? "Guardando…" : "Guardar lote"}</button><button type="button" disabled={subiendo} onClick={() => { setAbierto(false); setError(""); }}>Cancelar</button></div>
+      </div>
+    </form>
+  );
+}
 
 /** Achica una imagen a máx 1600 px y la pasa a JPEG (sirve también para HEIC en Safari). */
 async function achicarFoto(f: File): Promise<Blob> {
@@ -491,6 +568,21 @@ export default function PanelBot() {
     if (!d?.ok) return;
     setAviso("👋 Saludo enviado");
     cargarHilo(canal); cargarLista();
+  }
+  async function subirFotoLote(f: File): Promise<string> {
+    const fd = new FormData();
+    fd.append("archivo", await achicarFoto(f), "lote.jpg");
+    const r = await fetch("/api/bot/panel", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd });
+    const d = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
+    if (!r.ok || !d.url) throw new Error(d.error || `No se pudo subir la foto (${r.status})`);
+    return d.url;
+  }
+  async function crearLote(datos: Record<string, unknown>): Promise<boolean> {
+    const d = await accion({ accion: "lote-nuevo", ...datos });
+    if (!d?.ok) return false;
+    setAviso(`✅ Lote ${d.lote?.id ?? ""} cargado: el bot ya lo puede ofrecer`);
+    await cargarLotes();
+    return true;
   }
   async function adjuntar(f: File | undefined) {
     if (!sel || !f) return;
@@ -1247,7 +1339,11 @@ export default function PanelBot() {
 
       {tab === "lotes" && (
         <section className="pb-lotes">
-          {lotes.map((l) => (
+          <NuevoLote subir={subirFotoLote} crear={crearLote} ocupado={ocupado} />
+          {gruposDeLotes(lotes).map((g) => (
+            <Fragment key={g.clave}>
+              <h3 className={"pb-grupo" + (g.disponibles === 0 ? " falta" : "")}>{g.titulo} <small>{g.disponibles === null ? g.items.length : g.disponibles === 0 ? "0 disponibles · falta" : `${g.disponibles} disponible${g.disponibles === 1 ? "" : "s"}`}</small></h3>
+              {g.items.map((l) => (
             <div key={l.id} className={"pb-lote " + l.estado}>
               {l.fotos?.[0]?.url ? <img src={l.fotos[0].url} alt={l.id} loading="lazy" /> : <div className="sinfoto">sin foto</div>}
               <div className="info">
@@ -1264,8 +1360,10 @@ export default function PanelBot() {
                 </div>
               </div>
             </div>
+              ))}
+            </Fragment>
           ))}
-          {!lotes.length && <p className="pb-vacio">Sin lotes. Mándale fotos al bot por Telegram para cargarlos.</p>}
+          {!lotes.length && <p className="pb-vacio">Sin lotes. Cárgalos aquí con «Agregar lote» o mándale la foto al bot por Telegram.</p>}
         </section>
       )}
 
@@ -1473,6 +1571,13 @@ const estilos = `
   .pb-msg .foto { display: block; max-width: 260px; max-height: 260px; border-radius: 8px; margin: 4px 0; }
   .pb-vacio { color: #8a7068; padding: 20px; }
   .pb-lotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 14px; }
+  .pb-nuevo { grid-column: 1 / -1; } .pb-nuevo.abierto { display: flex; gap: 14px; flex-wrap: wrap; background: #fff; border: 1px solid #f2e0d8; border-radius: 12px; padding: 14px; }
+  .pb-nuevo .foto { position: relative; width: 150px; height: 190px; border: 1px dashed #c98b80; border-radius: 10px; display: grid; place-items: center; overflow: hidden; cursor: pointer; color: #8a7068; font-size: 14px; }
+  .pb-nuevo .foto img { width: 100%; height: 100%; object-fit: cover; } .pb-nuevo .foto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .pb-nuevo .foto:focus-within { outline: 2px solid #c98b80; }
+  .pb-nuevo .campos { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 12px; } .pb-nuevo .fila { display: flex; gap: 10px; flex-wrap: wrap; }
+  .pb-nuevo .fila label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #8a7068; } .pb-nuevo .fila select, .pb-nuevo .fila input { font-size: 16px; padding: 8px; border: 1px solid #e3cfc7; border-radius: 8px; background: #fff; width: 120px; }
+  .pb-nuevo .marcas { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 14px; } .pb-nuevo .marcas label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; } .pb-nuevo .marcas input { width: auto; margin: 0; } .pb-nuevo .error { color: #b3261e; margin: 0; font-size: 14px; }
+  .pb-grupo { grid-column: 1 / -1; margin: 8px 0 0; font-size: 16px; } .pb-grupo small { display: inline; font-weight: 400; font-size: 13px; color: #8a7068; margin-left: 4px; } .pb-grupo.falta small { color: #b3261e; font-weight: 600; }
   .pb-lote { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #f2e0d8; display: grid; grid-template-columns: 120px 1fr; }
   .pb-lote img { width: 120px; height: 100%; object-fit: cover; } .pb-lote .sinfoto { background: #eee; display: grid; place-items: center; color: #8a7068; }
   .pb-lote .info { padding: 10px; font-size: 14px; } .pb-lote .desc { color: #8a7068; font-size: 12px; margin-top: 4px; }
@@ -1539,6 +1644,7 @@ const estilos = `
   .pb-campos span { font-size: 11px; color: #8a7068; } .pb-campos input { padding: 7px 9px; }
   .pb-lado .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; } .pb-lado .btns button, .pb-lado .btn { padding: 5px 10px; font-size: 13px; }
   .pb-lado .btn { border: 1px solid #c9807a; border-radius: 10px; color: #9e5550; text-decoration: none; }
+  .pb-nuevo button.primario:not(:disabled) { background: #c9807a; color: #fff; }
   .pb-lado button.primario:not(:disabled) { background: #c9807a; color: #fff; }
   .pb-lado .nota { color: #8a7068; font-size: 12px; margin: 4px 0 8px; }
   .pb-lado .bloque { border-top: 1px solid #f2e0d8; padding-top: 10px; margin-top: 10px; }
