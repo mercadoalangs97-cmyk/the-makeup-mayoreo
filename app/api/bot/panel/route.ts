@@ -116,22 +116,23 @@ async function leerComprasPorTelefono(sb: Sb): Promise<MapaCompras> {
 /**
  * Etapa del EMBUDO (una sola por conversación), calculada con lo que ya existe (nada se captura a mano).
  * Orden de prioridad: lo urgente primero.
- *   sin_atender  → el bot la pasó al equipo y nadie del equipo ha actuado desde entonces
+ *   sin_atender  → el bot se la PASÓ al equipo (queja) y nadie del equipo ha actuado desde entonces. Los avisos en
+ *                  que el bot sigue atendiendo no cuentan (Alan, 14-dic-2026): salen como 🔔 en su etapa normal
  *   por_confirmar→ dijo que transfirió (pago o apartado) o mandó comprobante sin confirmar
  *   en_control   → en control de alguien del equipo
  *   compro       → su cotización está pagada
  *   apartada     → pagó el anticipo
+ *   seguimiento  → pidió tiempo ("lo checo", "dame unos días"), con o sin cotización; no es perdida
  *   cotizada     → tiene link sin pagar
  *   compro       → compró antes y no tiene cotización abierta (clienta que regresa)
  *   perdida      → dijo que no
  *   contacto     → solo escribió
  */
-function etapaDe(c: Record<string, unknown>, cot: Record<string, unknown> | null, compras: number, ultimaAccionEquipo: string | null) {
-  const r = (c.resumen || { noInteresadaEn: c.noInteresadaEn, interes: c.interes, escalacion: c.escalacion, comprobante: c.comprobante }) as Record<string, unknown>;
-  const esc = (r.escalacion || null) as { fecha?: string; abierta?: boolean } | null;
+function etapaDe(c: Record<string, unknown>, cot: Record<string, unknown> | null, compras: number, ultimaAccionEquipo: string | null, ultimaCompra = 0) {
+  const r = (c.resumen || { noInteresadaEn: c.noInteresadaEn, pidioTiempo: c.pidioTiempo, interes: c.interes, escalacion: c.escalacion, comprobante: c.comprobante }) as Record<string, unknown>;
+  const esc = (r.escalacion || null) as { fecha?: string } | null;
   const comp = (r.comprobante || null) as { cotizacionId?: string; confirmadoEn?: string; rechazadoEn?: string } | null;
-  // abierta: el bot le avisó al equipo pero sigue atendiendo (Alan, 6-nov-2026).
-  if (c.estado === "escalada" || esc?.abierta) {
+  if (c.estado === "escalada") {
     const desde = esc?.fecha || String(c.creada || "");
     if (!ultimaAccionEquipo || ultimaAccionEquipo < desde) return "sin_atender";
   }
@@ -143,6 +144,8 @@ function etapaDe(c: Record<string, unknown>, cot: Record<string, unknown> | null
   if (c.estado === "escalada") return "en_control";
   if (cot?.pagada) return "compro";
   if (Number(cot?.apartado_monto) > 0) return "apartada";
+  const pt = (r.pidioTiempo || null) as { en?: string } | null;
+  if (pt && !r.noInteresadaEn && ultimaCompra < Date.parse(pt.en || "")) return "seguimiento"; // si ya compró después, es compra
   if (cot) return "cotizada";
   if (compras >= 1) return "compro";
   if (r.noInteresadaEn) return "perdida";
@@ -206,8 +209,8 @@ export async function GET(req: Request) {
       const marca = [dias, mc?.[0]?.actualizada, mp?.[0]?.id, nPend, mo?.[0]?.fecha_pago, mt?.[0]?.transferencia_aviso_en, ma?.[0]?.apartado_en].join("|");
       if (url.searchParams.get("marca") === marca) return j({ sinCambios: true, marca });
       // `etiquetas` es de sql/02 del bot: si todavía no se corre, se lee sin ella.
-      const campos = "canal_id,canal,nombre,telefono,estado,cotizacion_id,lote_id,ultimo_cliente_en,ultimo_bot_en,origen,creada,resumen->noInteresadaEn,resumen->interes,resumen->escalacion,resumen->comprobante";
-      type FilaConv = { canal_id: string; canal: string; nombre: string | null; telefono: string | null; estado: string; cotizacion_id: string | null; lote_id: string | null; ultimo_cliente_en: string | null; ultimo_bot_en: string | null; origen: string | null; creada: string | null; noInteresadaEn: unknown; interes: unknown; escalacion: unknown; comprobante: unknown; etiquetas?: string[] | null };
+      const campos = "canal_id,canal,nombre,telefono,estado,cotizacion_id,lote_id,ultimo_cliente_en,ultimo_bot_en,origen,creada,resumen->noInteresadaEn,resumen->pidioTiempo,resumen->interes,resumen->escalacion,resumen->comprobante";
+      type FilaConv = { canal_id: string; canal: string; nombre: string | null; telefono: string | null; estado: string; cotizacion_id: string | null; lote_id: string | null; ultimo_cliente_en: string | null; ultimo_bot_en: string | null; origen: string | null; creada: string | null; noInteresadaEn: unknown; pidioTiempo: unknown; interes: unknown; escalacion: unknown; comprobante: unknown; etiquetas?: string[] | null };
       const leerConvs = async (): Promise<{ data: FilaConv[] | null }> => {
         const q1 = await sb.from("mk_conversaciones").select(campos + ",etiquetas").gte("actualizada", desde).order("ultimo_cliente_en", { ascending: false, nullsFirst: false }).limit(dias ? 500 : 1000);
         if (!q1.error || !faltaColumna(q1.error.message)) return { data: q1.data as unknown as FilaConv[] | null };
@@ -239,7 +242,7 @@ export async function GET(req: Request) {
       const enriquecidas = lista.map((c) => {
         const cp = compras.get(tel10(c.telefono));
         const cot = c.cotizacion_id ? cotPorId.get(String(c.cotizacion_id)) || null : null;
-        const etapa = etapaDe(c, cot, cp?.n ?? 0, ultimaAccion.get(c.canal_id) || null);
+        const etapa = etapaDe(c, cot, cp?.n ?? 0, ultimaAccion.get(c.canal_id) || null, cp?.ultima ?? 0);
         // Sin el resumen completo en la lista: solo lo que la tarjeta usa.
         const { escalacion, comprobante, ...resto } = c as Record<string, unknown> & { canal_id: string; creada?: string | null; cotizacion_id?: string | null };
         void comprobante;
@@ -249,6 +252,8 @@ export async function GET(req: Request) {
           monto: cot ? Number(cot.total) || 0 : null, pagada: Boolean(cot?.pagada), apartado: Number(cot?.apartado_monto) || 0,
           escalada_en: (escalacion as { fecha?: string } | null)?.fecha ?? null,
           motivo_escalacion: (escalacion as { motivo?: string } | null)?.motivo ?? null,
+          // Aviso abierto con el bot atendiendo (no es escalada). Los proveedores no cuentan: no hay clienta esperando.
+          aviso_abierto: c.estado === "bot" && (escalacion as { abierta?: boolean; motivo?: string } | null)?.abierta && (escalacion as { motivo?: string }).motivo !== "no-clienta" ? (escalacion as { motivo?: string }).motivo ?? null : null,
         };
       });
       // Indicadores del período (las ventas salen de TODAS las órdenes pagadas del sitio, con o sin chat).

@@ -12,7 +12,7 @@ type Conv = {
   lote_id: string | null; ultimo_cliente_en: string | null; ultimo_bot_en: string | null; resumen: Record<string, unknown> | null;
   etapa?: string; compras?: number; total_compras?: number; origen?: string | null; creada?: string;
   // CRM (26-oct-2026)
-  ultima_compra?: number | null; monto?: number | null; pagada?: boolean; apartado?: number; escalada_en?: string | null; motivo_escalacion?: string | null;
+  ultima_compra?: number | null; monto?: number | null; pagada?: boolean; apartado?: number; escalada_en?: string | null; motivo_escalacion?: string | null; aviso_abierto?: string | null;
   etiquetas?: string[] | null;
   // Spam (sql/03 del bot; sin la columna vale resumen.ignoradaEn).
   ignorada?: boolean | null;
@@ -71,6 +71,7 @@ type Compras = { n: number; total: number; ultima: number; detalle: { total: num
 const ETAPAS: Record<string, { t: string; c: string; i: string; ayuda: string }> = {
   contacto: { t: "Solo contacto", c: "#9ca3af", i: "🆕", ayuda: "Escribió, sin cotización" },
   cotizada: { t: "Cotizada", c: "#3b82f6", i: "📄", ayuda: "Tiene link sin pagar" },
+  seguimiento: { t: "Seguimiento", c: "#0d9488", i: "⏳", ayuda: "Pidió tiempo para decidir; se le escribe a las 48 h" },
   sin_atender: { t: "Escalada sin atender", c: "#e11d48", i: "🚨", ayuda: "El bot la pasó al equipo y nadie ha contestado" },
   en_control: { t: "En tu control", c: "#e0a000", i: "🙋", ayuda: "La atiende alguien del equipo" },
   por_confirmar: { t: "Pago por confirmar", c: "#ea580c", i: "💸", ayuda: "Dijo que transfirió o mandó comprobante" },
@@ -78,7 +79,7 @@ const ETAPAS: Record<string, { t: string; c: string; i: string; ayuda: string }>
   compro: { t: "Compró", c: "#16a34a", i: "✅", ayuda: "Ya pagó (incluye clientas que regresan)" },
   perdida: { t: "Perdida", c: "#6b7280", i: "❌", ayuda: "Dijo que no" },
 };
-const ORDEN_EMBUDO = ["contacto", "cotizada", "sin_atender", "en_control", "por_confirmar", "apartada", "compro", "perdida"] as const;
+const ORDEN_EMBUDO = ["contacto", "cotizada", "seguimiento", "sin_atender", "en_control", "por_confirmar", "apartada", "compro", "perdida"] as const;
 const FILTROS = ["todas", "sin responder", "sin leer", ...ORDEN_EMBUDO] as const;
 const PERIODOS: [number, string][] = [[7, "7 días"], [30, "30 días"], [45, "45 días"], [90, "90 días"], [365, "1 año"], [0, "Todo"]];
 const fechaCorta = (ms: number | null | undefined) => (ms ? new Date(ms).toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", year: "2-digit" }) : "—");
@@ -908,6 +909,7 @@ export default function PanelBot() {
                   <div className="l2">
                     <span className="etq" style={{ background: et.c }}>{et.t}</span>
                     {c.estado === "escalada" && <span className="etq" style={{ background: "#e0a000" }}>EN TU CONTROL</span>}
+                    {c.aviso_abierto && <span className="etq" style={{ background: "#b45309" }} title="El bot avisó al equipo y sigue atendiendo">🔔 {c.aviso_abierto}</span>}
                     {c.estado === "pausada" && <span className="etq" style={{ background: "#6b7280" }}>pausada</span>}
                     {(c.compras ?? 0) > 0 && <span className="etq" style={{ background: "#16a34a" }}>🛍 {c.compras} · {fmx(c.total_compras)}</span>}
                     {(c.etiquetas || []).map((id) => { const t = etiquetaDe(id); return t ? <span key={id} className="etq" style={{ background: t.color }}>{t.nombre}</span> : null; })}
@@ -1253,6 +1255,7 @@ export default function PanelBot() {
                             {(c.compras ?? 0) > 0 ? <span className="cli">🛍 {c.compras}{(c.compras ?? 0) > 1 ? " compras" : " compra"}</span> : null}
                             {sr != null ? <span className="campanita">🔔 {duracion(sr)}</span> : null}
                           </div>
+                          {c.aviso_abierto ? <div className="l3">🔔 Aviso al equipo: {c.aviso_abierto}</div> : null}
                           {k === "sin_atender" && c.motivo_escalacion ? <div className="l3">Motivo: {c.motivo_escalacion}</div> : null}
                         </button>
                       );
