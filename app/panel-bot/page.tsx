@@ -1,5 +1,6 @@
 "use client";
 import { LOTES } from "@/app/lib/lotes";
+import LinkOpinion from "./LinkOpinion";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -64,6 +65,10 @@ function quedaVentana(c: Conv | null | undefined): number | null {
   return Date.parse(c.ultimo_cliente_en) + VENTANA - Date.now();
 }
 const duracion = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + " min" : ""}`.trim() : `${Math.round(m / 1440)} d`; };
+/** Nombre de pila para el link de opinión (vacío si el del perfil no es un nombre: emojis, iniciales). */
+const nombreOpinion = (n?: string | null) => { const p = (n || "").replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/)[0] || ""; return p.length >= 3 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : ""; };
+/** Lo más reciente que compró, si es una sola cosa ("Lote de 10 piezas (L-1220)"). */
+const compraOpinion = (d?: { fecha: number; que: string }[] | null) => { const u = [...(d || [])].sort((a, b) => b.fecha - a.fecha)[0]?.que || ""; return u.includes(" + ") || u.length > 80 ? "" : u; };
 type Compras = { n: number; total: number; ultima: number; detalle: { total: number; fecha: number; que: string }[] } | null;
 
 // Etapas del CRM (las calcula el servidor con lo que ya se sabe de cada chat).
@@ -298,6 +303,8 @@ export default function PanelBot() {
   const [filtroEtapa, setFiltroEtapa] = useState<(typeof FILTROS)[number]>("todas");
   const [visto, setVisto] = useState<Record<string, string>>({});
   const [avisosOn, setAvisosOn] = useState(false);
+  const [opinion, setOpinion] = useState<{ nombre?: string; compra?: string } | null>(null); // ventana "Link de opinión"
+  const cerrarOpinion = useCallback(() => setOpinion(null), []);
   const [clientas, setClientas] = useState<Clienta[]>([]);
   const [notas, setNotas] = useState(""); const [notasCanal, setNotasCanal] = useState<string | null>(null);
   const previoRef = useRef<Record<string, string> | null>(null);
@@ -846,6 +853,7 @@ export default function PanelBot() {
           <button className={tab === "lotes" ? "on" : ""} onClick={() => { setTab("lotes"); cargarLotes(); }}>Lotes</button>
           <button className={tab === "cots" ? "on" : ""} onClick={() => { setTab("cots"); cargarCots(); }}>Cotizaciones</button>
           <button className={tab === "ajustes" ? "on" : ""} onClick={() => { setTab("ajustes"); cargarConfig(); }}>⚙️ Ajustes</button>
+          <button onClick={() => setOpinion({})} title="Genera el link para pedirle su opinión a una clienta">⭐ Link de opinión</button>
         </nav>
         <span className="pb-modo">
           <button className={"campana" + (nSinResp ? " alerta" : "")} title={nSinResp ? `${nSinResp} conversación(es) esperando respuesta` : "Nadie está esperando respuesta"}
@@ -866,6 +874,7 @@ export default function PanelBot() {
           </details>
         </span>
       </header>
+      {opinion && <LinkOpinion nombre={opinion.nombre} compra={opinion.compra} cerrar={cerrarOpinion} />}
       {panelNuevo && <div className="pb-aviso">Hay una versión nueva del panel. <button onClick={() => window.location.reload()}>Recargar</button></div>}
       {aviso && <div className="pb-aviso">{aviso}</div>}
 
@@ -1191,6 +1200,7 @@ export default function PanelBot() {
                 <h4>Compras {hilo.compras ? `· ${hilo.compras.n} · ${fmx(hilo.compras.total)}` : ""}</h4>
                 {!hilo.compras && <p className="nota">Sin compras registradas con este teléfono.</p>}
                 {hilo.compras?.detalle.map((d, i) => <div key={i} className="compra">{new Date(d.fecha).toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", year: "2-digit" })} · {fmx(d.total)} · {d.que}</div>)}
+                <button onClick={() => setOpinion({ nombre: nombreOpinion(ficha.nombre || hilo.conversacion?.nombre), compra: compraOpinion(hilo.compras?.detalle) })}>⭐ Link de opinión</button>
               </div>
 
               <div className="bloque">
@@ -1327,6 +1337,7 @@ export default function PanelBot() {
                           <div className="acc">
                             {c.canal_id && <button onClick={(e) => { e.stopPropagation(); setTab("chats"); setSel(c.canal_id); }}>💬 Abrir chat</button>}
                             <a className="btn" href={`https://wa.me/52${c.telefono}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>WhatsApp directo</a>
+                            <button onClick={(e) => { e.stopPropagation(); setOpinion({ nombre: nombreOpinion(c.nombre), compra: compraOpinion(c.detalle) }); }}>⭐ Link de opinión</button>
                           </div>
                         </div>
                       </td></tr>
