@@ -1,0 +1,222 @@
+/* Inicio (rediseño 14-dic-2026). Paleta del brief de Alan. */
+.inicio{--crema:#FFF8F1;--rosa:#FCE6EA;--vino:#5E1329;--tinta:#2A1519;--gris:#6E5159;--rojo:#B01E3A;--azul:#274A8A;
+  background:var(--crema);color:var(--tinta);overflow-x:clip;font-variant-numeric:lining-nums}
+.inicio h1,.inicio h2,.inicio h3{font-family:var(--font-cormorant),serif;font-weight:500;line-height:1}
+.inicio a{color:inherit;text-decoration:none}
+.inicio a:focus-visible,.inicio button:focus-visible,.inicio summary:focus-visible{outline:3px solid var(--azul);outline-offset:3px}
+.inicio section{scroll-margin-top:84px}
+.mano{font-family:var(--font-caveat),cursive;font-weight:600;font-size:30px;line-height:1.1;color:var(--rojo)}
+.ancho,.bloque,.entradas,.faq,.heroInner,.headerInner,.pieGrid,.pagos{width:100%;max-width:1200px;margin:0 auto;padding-left:40px;padding-right:40px}
+
+.beneficios{background:var(--vino);color:var(--rosa);padding:11px 24px;display:flex;flex-wrap:wrap;gap:6px 36px;justify-content:center;font-size:13px;letter-spacing:.04em}
+
+/* Encabezado */
+.header{position:sticky;top:0;z-index:100;background:var(--crema);border-bottom:1px solid #F6E3E0}
+.headerInner{display:flex;align-items:center;justify-content:space-between;gap:16px 28px;min-height:76px}
+.logo{font-family:var(--font-cormorant),serif;font-size:28px;font-weight:600;letter-spacing:.18em;color:var(--vino);white-space:nowrap}
+.menu{display:flex;gap:26px;font-size:15px;white-space:nowrap}
+.menu a{padding:10px 0}
+.menu a:hover{color:var(--rojo)}
+.headerAcc{display:flex;align-items:center;gap:10px}
+.hamb{display:none}
+.hamb,.carrito{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid #F2C6D2;background:#fff;color:var(--vino);align-items:center;justify-content:center;cursor:pointer;flex:none}
+.carrito{display:flex}
+.carrito span{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;border-radius:10px;background:var(--rojo);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+
+/* Botones */
+.btnVino,.btnRojo,.btnAzul,.btnClaro,.btnProd{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;font-family:inherit;font-weight:500;border:0;cursor:pointer;text-align:center;transition:transform .15s,filter .2s}
+.btnVino:hover,.btnRojo:hover,.btnAzul:hover,.btnClaro:hover,.btnProd:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.inicio .btnVino{background:var(--vino);color:var(--rosa);min-height:56px;padding:0 36px;font-size:17px}
+.inicio .wppHeader{min-height:44px;padding:0 22px;font-size:14px;white-space:nowrap}
+.inicio .btnRojo{background:var(--rojo);color:#fff;min-height:54px;padding:0 32px;font-size:16px}
+.inicio .btnAzul{background:var(--azul);color:#fff;min-height:54px;padding:0 32px;font-size:16px}
+.inicio .btnClaro{background:var(--crema);color:var(--tinta);min-height:48px;padding:0 26px;font-size:15px;align-self:flex-start}
+.inicio .btnProd{background:var(--vino);color:var(--rosa);min-height:46px;font-size:14px;width:100%}
+
+/* Hero */
+.hero{background:radial-gradient(circle at 12% 18%,#F9B4C8 0,rgba(249,180,200,0) 46%),radial-gradient(circle at 88% 26%,#FBD2C0 0,rgba(251,210,192,0) 42%),radial-gradient(circle at 55% 100%,#EE8FAE 0,rgba(238,143,174,0) 52%),var(--rosa)}
+.heroInner{display:grid;grid-template-columns:1.15fr 1fr;gap:48px;align-items:center;padding-top:60px;padding-bottom:88px}
+.heroTxt{display:flex;flex-direction:column;gap:20px}
+.hola{font-size:34px;transform:rotate(-3deg);align-self:flex-start}
+.hero h1{font-size:clamp(50px,7.6vw,100px);line-height:.95}
+.hero em,.cierre em{color:var(--rojo)}
+.heroTxt p{font-size:18px;line-height:1.55;max-width:480px}
+.botones{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.heroFoto{position:relative;margin-bottom:28px;max-width:520px;width:100%;justify-self:center}
+.arco{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:999px 999px 28px 28px;background:#F7C6D3}
+.polaroidChica{position:absolute;left:-12px;bottom:-34px;width:40%;background:#fff;padding:10px 10px 6px;transform:rotate(-6deg);box-shadow:0 14px 30px rgba(94,19,41,.2);border-radius:6px;text-align:center}
+.polaroidChica img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.polaroidChica span{font-size:22px;color:var(--vino)}
+.sello{position:absolute;right:0;top:24px;width:116px;height:116px;border-radius:50%;background:var(--vino);color:var(--rosa);display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(12deg);font-family:var(--font-cormorant),serif;font-style:italic;font-weight:600;font-size:20px;line-height:1.1}
+
+/* Letrero corrido */
+.letrero{background:var(--vino);color:var(--rosa);overflow:hidden;white-space:nowrap;padding:18px 0}
+.cinta{display:inline-flex;align-items:center;animation:correr 60s linear infinite}
+.cinta span{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--font-cormorant),serif;font-style:italic;font-size:38px;font-weight:500}
+@keyframes correr{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.cinta{animation:none}}
+
+/* Dos entradas */
+.entradas{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-top:80px;padding-bottom:80px}
+.entradas a{color:#fff;border-radius:36px;padding:44px;display:flex;flex-direction:column;gap:10px;transition:transform .2s}
+.entradas a:hover{transform:translateY(-4px)}
+.entradaRoja{background:var(--rojo)}
+.entradaAzul{background:var(--azul)}
+.entradaRoja .mano{color:#FCD3DD}
+.entradaAzul .mano{color:#D5E1F7}
+.entradas h2{font-size:clamp(36px,4.2vw,50px)}
+.entradas p{font-size:17px;line-height:1.5;margin-top:4px}
+.entradas b{font-size:15px;font-weight:500;margin-top:auto;padding-top:10px}
+
+.onda{display:block;width:100%;height:48px;margin-bottom:-1px}
+.titulo{display:flex;flex-direction:column;gap:10px;max-width:660px}
+.titulo h2{font-size:clamp(40px,5vw,64px)}
+.titulo p{font-size:17px;line-height:1.55;color:var(--gris);margin-top:6px}
+.bloque{display:flex;flex-direction:column;gap:40px;padding-top:88px;padding-bottom:88px}
+
+/* Lotes */
+.mayoreo{background:var(--rosa);padding:40px 0 80px}
+.mayoreo .ancho,.como .ancho,.resenas .ancho{display:flex;flex-direction:column;gap:40px}
+.lotes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.lote{background:#fff;border:1px solid #F2C6D2;border-radius:28px;padding:26px;display:flex;flex-direction:column;gap:8px;transition:transform .2s,box-shadow .2s}
+a.lote:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(94,19,41,.12)}
+.etiqueta{align-self:flex-start;background:var(--rosa);color:var(--vino);border-radius:999px;padding:5px 14px;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.piezas{font-size:20px;color:var(--gris);margin-top:6px}
+.piezas i{font-family:var(--font-cormorant),serif;font-size:60px;font-weight:500;line-height:1;color:var(--tinta)}
+.precio{font-family:var(--font-cormorant),serif;font-size:36px;font-weight:600;line-height:1.1}
+.cadaUna{font-size:15px;color:var(--gris)}
+.verLote{font-size:15px;font-weight:500;color:var(--azul);margin-top:6px}
+.inicio .loteAzul{background:var(--azul);border-color:var(--azul);color:#fff}
+.loteAzul .piezas,.loteAzul .cadaUna{color:#DCE5F6}
+.loteAzul .piezas i,.loteAzul .verLote{color:#fff}
+.loteAzul .etiqueta{background:#fff;color:var(--azul)}
+.loteAgotado{opacity:.6}
+.pieLotes{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px}
+.pieLotes p{font-size:15px;line-height:1.5;color:var(--gris);max-width:600px}
+
+/* Productos */
+.productos{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.producto{background:#fff;border:1px solid #F2D9DF;border-radius:28px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.producto a:first-child{display:flex;flex-direction:column;gap:8px;flex:1}
+.producto img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:20px;background:#fff;margin-bottom:4px}
+.marca{font-size:12px;letter-spacing:.14em;font-weight:500;color:var(--rojo);text-transform:uppercase}
+.nombre{font-size:16px;line-height:1.35}
+.precioProd{font-family:var(--font-cormorant),serif;font-size:32px;font-weight:600;line-height:1}
+
+/* Cómo comprar */
+.como{background:var(--vino);color:var(--rosa);padding:40px 0 88px}
+.pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.pasos div{background:var(--crema);color:var(--tinta);border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:12px}
+.pasos i{font-family:var(--font-cormorant),serif;font-size:64px;font-weight:500;line-height:1;color:var(--rojo)}
+.pasos h3{font-size:32px;font-weight:600}
+.pasos p{font-size:16px;line-height:1.55;color:var(--gris)}
+
+/* Polaroids */
+.polaroids{display:grid;grid-template-columns:repeat(3,1fr);gap:40px 28px;padding:8px}
+.polaroids figure{background:#fff;padding:14px 14px 10px;box-shadow:0 14px 30px rgba(94,19,41,.14);border-radius:8px;text-align:center;transform:rotate(-3deg)}
+.polaroids figure:nth-child(2){transform:rotate(2deg)}
+.polaroids figure:nth-child(3){transform:rotate(-2deg)}
+.polaroids img{display:block;width:100%;height:auto;aspect-ratio:5/6;object-fit:cover}
+.polaroids figcaption{font-size:26px;color:var(--vino);padding-top:8px}
+
+/* Reseñas */
+.resenas{background:var(--rosa);padding:88px 0}
+.resenasGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+.resenasGrid figure{background:#fff;border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:16px}
+.estrellas{color:var(--rojo);font-size:18px;letter-spacing:.1em}
+.estrellas i{color:#F2C6D2;font-style:normal}
+.resenasGrid blockquote{font-family:var(--font-cormorant),serif;font-style:italic;font-size:24px;line-height:1.3;flex:1;white-space:pre-line}
+.resenasGrid figcaption{font-size:14px;color:var(--gris)}
+
+/* Preguntas */
+.faq{display:grid;grid-template-columns:1fr 1.7fr;gap:40px 64px;padding-top:88px;padding-bottom:88px}
+.faqLista details{border-top:1px solid #F2C6D2}
+.faqLista details:last-child{border-bottom:1px solid #F2C6D2}
+.faqLista summary{font-family:var(--font-cormorant),serif;font-size:27px;font-weight:600;line-height:1.15;padding:22px 40px 22px 0;cursor:pointer;list-style:none;position:relative}
+.faqLista summary::-webkit-details-marker{display:none}
+.faqLista summary::after{content:"+";position:absolute;right:6px;top:18px;font-family:var(--font-jost),sans-serif;font-weight:400;font-size:26px;color:var(--rojo)}
+.faqLista details[open] summary::after{content:"–"}
+.faqLista p{font-size:16px;line-height:1.55;color:var(--gris);padding:0 0 24px}
+
+/* Cierre */
+.cierre{background:radial-gradient(circle at 15% 30%,#F9B4C8 0,rgba(249,180,200,0) 48%),radial-gradient(circle at 85% 70%,#FBD2C0 0,rgba(251,210,192,0) 44%),var(--rosa);padding:96px 40px;display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center}
+.cierre .hola{align-self:center}
+.cierre h2{font-size:clamp(48px,7vw,96px);line-height:.98}
+
+/* Pie */
+.inicio .pie{background:var(--tinta);color:#F3D9DF;padding:64px 0 96px}
+.pieGrid{display:grid;grid-template-columns:1.5fr 1.1fr 1fr 1.1fr 1.1fr;gap:36px;font-size:15px;line-height:1.5}
+.pieGrid>div{display:flex;flex-direction:column;gap:8px}
+.pie .logo{color:var(--crema)}
+.pie address{font-style:normal;font-size:14px}
+.pie b{font-weight:500;color:var(--crema)}
+.pie small{font-size:13px;opacity:.85}
+.pie a:hover{text-decoration:underline}
+.pagos{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;margin-top:40px;padding-top:24px}
+.pagos i{font-style:normal;border:1px solid #7A5560;border-radius:999px;padding:6px 14px}
+.pagos small{margin-left:auto}
+
+@media (max-width:1080px){
+  .menu{gap:18px;font-size:14px}
+  .logo{font-size:23px}
+  .lotes,.productos{grid-template-columns:repeat(2,1fr)}
+  .pieGrid{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:860px){
+  .ancho,.bloque,.entradas,.faq,.heroInner,.headerInner,.pieGrid,.pagos{padding-left:20px;padding-right:20px}
+  .beneficios{font-size:12px;padding:8px 16px;gap:2px 18px}
+  .beneficios span:nth-child(2){display:none}
+  .headerInner{min-height:64px;gap:12px}
+  .hamb{display:flex}
+  .wppHeader{display:none!important}
+  .logo{font-size:21px;letter-spacing:.14em}
+  .menu{display:none;position:absolute;left:0;right:0;top:100%;background:var(--crema);flex-direction:column;gap:0;padding:8px 20px 16px;font-size:18px;box-shadow:0 18px 30px rgba(94,19,41,.12)}
+  .menuAbierto{display:flex}
+  .menu a{padding:14px 0;border-bottom:1px solid #F6E3E0}
+  .heroInner{grid-template-columns:1fr;gap:36px;padding-top:32px;padding-bottom:64px}
+  .heroTxt{gap:14px}
+  .heroTxt p{font-size:17px}
+  .botones a{flex:1 1 100%}
+  .heroFoto{width:88%}
+  .sello{width:98px;height:98px;font-size:17px;right:-10px}
+  .cinta span{font-size:28px;gap:20px;padding-right:20px}
+  .letrero{padding:13px 0}
+  .entradas{grid-template-columns:1fr;gap:16px;padding-top:48px;padding-bottom:48px}
+  .entradas a{padding:30px 28px;border-radius:28px}
+  .onda{height:26px}
+  .titulo h2{font-size:42px}
+  .bloque,.faq{padding-top:56px;padding-bottom:56px;gap:28px}
+  .mayoreo{padding:28px 0 56px}
+  .como{padding:28px 0 60px}
+  .resenas{padding:56px 0}
+  .mayoreo .ancho,.como .ancho,.resenas .ancho{gap:28px}
+  .lotes,.productos{gap:12px}
+  .lote{padding:18px 16px;border-radius:22px;gap:5px}
+  .etiqueta{font-size:10.5px;padding:4px 10px;letter-spacing:.05em}
+  .piezas{font-size:15px}
+  .piezas i{font-size:46px}
+  .precio{font-size:29px}
+  .cadaUna,.verLote{font-size:14px}
+  .pieLotes a,.bloque .btnRojo{width:100%}
+  .producto{padding:10px;border-radius:20px;gap:8px}
+  .producto img{border-radius:14px}
+  .nombre{font-size:14.5px}
+  .marca{font-size:11px}
+  .precioProd{font-size:27px}
+  .pasos{grid-template-columns:1fr;gap:14px}
+  .pasos div{padding:24px;gap:8px}
+  .pasos i{font-size:48px}
+  .polaroids{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:22px;margin:0 -20px;padding:14px 28px 30px}
+  .polaroids figure{flex:0 0 74%;scroll-snap-align:center}
+  .resenasGrid figure{padding:24px;border-radius:22px}
+  .resenasGrid blockquote{font-size:21px}
+  .faq{grid-template-columns:1fr}
+  .faqLista summary{font-size:23px;padding-top:18px;padding-bottom:18px}
+  .faqLista summary::after{top:13px}
+  .cierre{padding:64px 20px}
+  .inicio .pie{padding-top:48px}
+  .pieGrid{grid-template-columns:1fr 1fr;gap:30px 20px}
+  .pieGrid>div:first-child{grid-column:1/-1}
+  .pieGrid a:not(.btnClaro){padding:6px 0}
+  .pagos small{margin-left:0;width:100%}
+}

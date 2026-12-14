@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   LOTES,
@@ -12,6 +12,7 @@ import {
 import { useCart } from "../lib/cart";
 import AvisoSalida from "../components/AvisoSalida";
 import { imgOpt } from "../lib/img";
+import type { OpinionPublica } from "../lib/opiniones";
 import { gaLead } from "../lib/analytics";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
@@ -100,6 +101,9 @@ const CATEGORIAS = [
   { emoji: "✨", nombre: "Rostro", sub: "Bases · rubores · primers" },
 ];
 
+// Precio de un lote por id (las tarjetas del hero traían precios viejos a mano).
+const precioDe = (id: string) => LOTES.find((l) => l.id === id)?.precio ?? 0;
+
 // % de descuento del lote vs. comprar las piezas a precio individual promedio.
 function descuentoPorLote(l: Lote): number {
   const ppu = l.precio / l.piezas;
@@ -120,14 +124,6 @@ export type LoteEspecial = {
   precio: number;
   descripcion: string | null;
   foto: string | null;
-};
-
-export type OpinionPublica = {
-  id: string;
-  nombre: string;
-  ciudad: string | null;
-  calificacion: number;
-  texto: string;
 };
 
 export default function Home({
@@ -178,6 +174,13 @@ export default function Home({
   function closeModal() {
     setLoteActivo(null);
   }
+
+  // Desde el inicio se llega con ?lote=mixto-20: se abre ese lote directo.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("lote");
+    if (id && !agotados.includes(id)) abrirModal(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   function changeQty(d: number) {
     setQtyActual((q) => Math.max(1, q + d));
   }
@@ -266,14 +269,14 @@ export default function Home({
               <div className="hcard hcard-1">
                 <div className="hcard-tag">⭐ Mas popular</div>
                 <div className="hcard-name serif">50 Piezas</div>
-                <div className="hcard-price serif">$4,850</div>
-                <div className="hcard-unit">solo $97/pieza</div>
+                <div className="hcard-price serif">{fmx(precioDe("mixto-50"))}</div>
+                <div className="hcard-unit">solo {fmx(Math.round(precioDe("mixto-50") / 50))}/pieza</div>
               </div>
               <div className="hcard hcard-2">
                 <div className="hcard-tag">💰 Mejor precio</div>
                 <div className="hcard-name serif">100 Piezas</div>
-                <div className="hcard-price serif">$9,300</div>
-                <div className="hcard-unit">solo $93/pieza</div>
+                <div className="hcard-price serif">{fmx(precioDe("mixto-100"))}</div>
+                <div className="hcard-unit">solo {fmx(Math.round(precioDe("mixto-100") / 100))}/pieza</div>
               </div>
             </div>
           </div>

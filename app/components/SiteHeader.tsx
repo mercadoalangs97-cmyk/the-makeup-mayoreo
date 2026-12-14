@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useCart } from "../lib/cart";
 import { ENVIO_AMAREA_GRATIS_DESDE, fmx } from "../lib/lotes";
 import { gaLead } from "../lib/analytics";
@@ -25,28 +25,6 @@ export default function SiteHeader({
   // C.P. (estilo DAX)
   const [cp, setCp] = useState("");
   const [cpConfirmado, setCpConfirmado] = useState("");
-
-  // Cuenta regresiva hasta medianoche (urgencia)
-  const [tiempo, setTiempo] = useState<{ h: string; m: string; s: string } | null>(
-    null
-  );
-  useEffect(() => {
-    function tick() {
-      const ahora = new Date();
-      const fin = new Date(ahora);
-      fin.setHours(24, 0, 0, 0);
-      let diff = Math.max(0, Math.floor((fin.getTime() - ahora.getTime()) / 1000));
-      const h = Math.floor(diff / 3600);
-      diff -= h * 3600;
-      const m = Math.floor(diff / 60);
-      const s = diff - m * 60;
-      const pad = (n: number) => String(n).padStart(2, "0");
-      setTiempo({ h: pad(h), m: pad(m), s: pad(s) });
-    }
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, []);
 
   function confirmarCp(e: React.FormEvent) {
     e.preventDefault();
@@ -99,10 +77,10 @@ export default function SiteHeader({
         </div>
       </div>
 
-      {/* OFFER BANNER + COUNTDOWN */}
+      {/* Franja de envío. Sin cuenta regresiva: se reiniciaba cada noche y restaba confianza. */}
       <div className="offer">
         <div className="offer-inner">
-          <span className="offer-bolt">⚡</span>
+          <span className="offer-bolt">🚚</span>
           <span className="offer-text">
             {/* El envío gratis SOLO aplica a productos por pieza (AMARÉA).
                 En lotes el envío se cotiza con la paquetería y nunca es
@@ -112,22 +90,14 @@ export default function SiteHeader({
                 el mensaje es neutro y cierto para las dos. */}
             {variant === "amarea" ? (
               <>
-                <b>OFERTA DE HOY</b> · Envío GRATIS desde{" "}
+                <b>Envío GRATIS</b> desde{" "}
                 {fmx(ENVIO_AMAREA_GRATIS_DESDE)} en productos individuales
               </>
             ) : (
               <>
-                <b>OFERTA DE HOY</b> · Envío por paquetería, calculado en el pago
+                <b>Envíos a todo México</b> · se cotiza con tu código postal
               </>
             )}
-          </span>
-          <span className="countdown">
-            Termina en
-            <span className="cd-box">{tiempo ? tiempo.h : "--"}</span>
-            <span className="cd-sep">:</span>
-            <span className="cd-box">{tiempo ? tiempo.m : "--"}</span>
-            <span className="cd-sep">:</span>
-            <span className="cd-box">{tiempo ? tiempo.s : "--"}</span>
           </span>
         </div>
       </div>

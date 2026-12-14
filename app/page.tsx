@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { fetchProductosTienda, ordenarCategorias } from "./lib/productos";
+import { fetchProductosTienda } from "./lib/productos";
+import { favoritosSemana } from "./lib/favoritos";
+import { opinionesPublicadas } from "./lib/opiniones";
+import { lotesAgotados } from "./lib/disponibilidad";
 import { SITE_URL } from "./lib/site";
-import SiteHeader from "./components/SiteHeader";
-import SiteFooter from "./components/SiteFooter";
-import HomeSeo from "./components/HomeSeo";
-import AmareaClient from "./amarea/AmareaClient";
+import Inicio from "./inicio/Inicio";
 
 export const metadata: Metadata = {
   // ≤60 caracteres: arriba de eso Google y Bing lo cortan.
@@ -21,27 +21,16 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 export default async function Home() {
-  const { productos, error } = await fetchProductosTienda();
-
-  const categorias = ordenarCategorias([
-    ...new Set(productos.map((p) => p.categoria).filter(Boolean) as string[]),
+  const [{ productos }, opiniones, agotados] = await Promise.all([
+    fetchProductosTienda(),
+    opinionesPublicadas(3),
+    lotesAgotados(),
   ]);
-  const marcas = [...new Set(productos.map((p) => p.marcaNorm))].sort((a, b) =>
-    a.localeCompare(b)
-  );
-
   return (
-    <>
-      <SiteHeader variant="amarea" />
-      <AmareaClient
-        productos={productos}
-        categorias={categorias}
-        marcas={marcas}
-        error={error}
-        modo="home"
-      />
-      <HomeSeo />
-      <SiteFooter />
-    </>
+    <Inicio
+      favoritos={favoritosSemana(productos)}
+      opiniones={opiniones}
+      agotados={agotados}
+    />
   );
 }

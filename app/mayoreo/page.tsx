@@ -4,34 +4,14 @@ import { LOTES } from "../lib/lotes";
 import { imgOpt } from "../lib/img";
 import { createAdminSupabase } from "../lib/supabase";
 import { lotesAgotados } from "../lib/disponibilidad";
-import MayoreoClient, {
-  type OpinionPublica,
-  type LoteEspecial,
-} from "./MayoreoClient";
+import { opinionesPublicadas } from "../lib/opiniones";
+import MayoreoClient, { type LoteEspecial } from "./MayoreoClient";
 
 // Se refresca cada 10 min: al marcar una opinión como publicada en el panel,
 // aparece sola en el sitio sin volver a desplegar.
 // 2 min: cuando se marca un lote como agotado desde el panel, la web lo
 // refleja casi al momento sin dejar de estar cacheada.
 export const revalidate = 120;
-
-// Solo opiniones REALES: autorizadas por la clienta y marcadas como publicadas
-// a mano desde el panel. Si no hay ninguna, la sección no existe.
-async function opinionesPublicadas(): Promise<OpinionPublica[]> {
-  try {
-    const sb = createAdminSupabase();
-    const { data } = await sb
-      .from("opiniones")
-      .select("id,nombre,ciudad,calificacion,texto")
-      .eq("publicada", true)
-      .eq("autoriza", true)
-      .order("creada_en", { ascending: false })
-      .limit(9);
-    return (data || []) as OpinionPublica[];
-  } catch {
-    return [];
-  }
-}
 
 export const metadata: Metadata = {
   // ≤60 caracteres: la palabra que se busca ("lotes de maquillaje al mayoreo")
