@@ -86,7 +86,7 @@ export default function RepetirPedido({ productos }: { productos: Producto[] }) 
   return (
     <div className="repetir-box">
       <span className="repetir-txt">
-        🔁 ¿Vas a pedir lo mismo? Te armamos tu carrito anterior con los precios
+        ¿Vas a pedir lo mismo? Te armamos tu carrito anterior con los precios
         de hoy.
       </span>
       <button className="repetir-btn" onClick={repetir}>

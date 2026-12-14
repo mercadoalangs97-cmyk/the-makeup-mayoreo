@@ -19,7 +19,7 @@ import SiteFooter from "../components/SiteFooter";
 
 type Filtro = "todos" | "mixto" | "labiales" | "grande";
 
-const AVATAR_COLORS = ["#C9807A", "#9E5550", "#C9A96E", "#D4B8A8", "#2C2420"];
+const AVATAR_COLORS = ["#274A8A", "#B01E3A", "#5E1329", "#C4607B", "#2A1519"];
 
 // Tabla de precio por pieza, calculada de LOTES (nunca a mano: si cambia un
 // precio, la tabla cambia sola y no se contradice con las tarjetas de arriba).
@@ -70,25 +70,21 @@ const PREGUNTAS = [
 // clientas se agregarán aquí cuando existan, con su nombre y autorización.
 const GARANTIAS = [
   {
-    icono: "💄",
     titulo: "Marcas originales",
     texto:
       "e.l.f, NYX Professional Makeup, Maybelline, L'Oréal Paris, Pixi y Starface. Nunca imitaciones.",
   },
   {
-    icono: "📦",
     titulo: "Lotes surtidos desde 10 piezas",
     texto:
       "Empiezas con lo que puedas invertir y creces a tu ritmo, hasta lotes de 500 piezas.",
   },
   {
-    icono: "🚚",
     titulo: "Envío con número de guía",
     texto:
       "A toda la República por Estafeta, con rastreo y empaque protegido.",
   },
   {
-    icono: "🔒",
     titulo: "Pago por transferencia u OXXO",
     texto:
       "Transferencia SPEI o depósito en efectivo en OXXO, directo a nuestra cuenta. Te confirmamos por WhatsApp.",
@@ -96,9 +92,9 @@ const GARANTIAS = [
 ];
 
 const CATEGORIAS = [
-  { emoji: "👁️", nombre: "Ojos", sub: "Sombras · mascaras · delineadores" },
-  { emoji: "💋", nombre: "Labios", sub: "Labiales · glosses · liners" },
-  { emoji: "✨", nombre: "Rostro", sub: "Bases · rubores · primers" },
+  { nombre: "Ojos", sub: "Sombras · mascaras · delineadores" },
+  { nombre: "Labios", sub: "Labiales · glosses · liners" },
+  { nombre: "Rostro", sub: "Bases · rubores · primers" },
 ];
 
 // Precio de un lote por id (las tarjetas del hero traían precios viejos a mano).
@@ -213,24 +209,24 @@ export default function Home({
   }
 
   return (
-    <>
-      <SiteHeader variant="mayoreo" />
+    <div className="may">
+      <SiteHeader variant="mayoreo" conResenas={opiniones.length > 0} />
 
       {/* ===== HERO ===== */}
       <section className="hero">
         <div className="hero-inner">
           <div className="hero-left">
-            <div className="hero-eyebrow">✨ Marcas americanas que amas</div>
+            <div className="hero-eyebrow">para tu negocio</div>
             <h1 className="hero-h1">
               Maquillaje de <em>primera</em> al mejor precio de mayoreo
             </h1>
             <p className="hero-desc">
               Lotes de 10 a 500 piezas de marcas como e.l.f, NYX, Maybelline,
-              L&apos;Oreal y mas. Compra barato, revende y gana. Para
-              revendedoras de toda Mexico.
+              L&apos;Oréal y más. Compra barato, revende y gana. Para
+              revendedoras de todo México.
             </p>
             <div className="hero-ship">
-              🚚 <span>Envío por paquetería</span> calculado según tu ubicación
+              <span>Envío por paquetería</span> calculado según tu ubicación
             </div>
             <div className="hero-cta">
               <a href="#lotes" className="btn-primary">
@@ -258,22 +254,21 @@ export default function Home({
           <div className="hero-right">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={imgOpt(
-                "https://yekvehkmgunoafccwmyp.supabase.co/storage/v1/object/public/lotes-fotos/lote-50-mixto.png",
-                760
-              )}
-              alt="Lote de 50 piezas con marcas como e.l.f, NYX y Maybelline"
-              loading="eager"
+              src="/inicio/lote-20-700.webp"
+              alt="Lote real de 20 piezas con marcas como e.l.f, NYX y Maybelline"
+              width={700}
+              height={896}
+              fetchPriority="high"
             />
             <div className="hero-cards">
               <div className="hcard hcard-1">
-                <div className="hcard-tag">⭐ Mas popular</div>
+                <div className="hcard-tag">Más popular</div>
                 <div className="hcard-name serif">50 Piezas</div>
                 <div className="hcard-price serif">{fmx(precioDe("mixto-50"))}</div>
                 <div className="hcard-unit">solo {fmx(Math.round(precioDe("mixto-50") / 50))}/pieza</div>
               </div>
               <div className="hcard hcard-2">
-                <div className="hcard-tag">💰 Mejor precio</div>
+                <div className="hcard-tag">Mejor precio</div>
                 <div className="hcard-name serif">100 Piezas</div>
                 <div className="hcard-price serif">{fmx(precioDe("mixto-100"))}</div>
                 <div className="hcard-unit">solo {fmx(Math.round(precioDe("mixto-100") / 100))}/pieza</div>
@@ -287,31 +282,27 @@ export default function Home({
       <div className="trust">
         <div className="trust-inner">
           <div className="trust-item">
-            <span className="trust-ico">🔒</span>
             <div className="trust-txt">
               <b>Pago seguro</b>
               <span>Transferencia y OXXO</span>
             </div>
           </div>
           <div className="trust-item">
-            <span className="trust-ico">💄</span>
             <div className="trust-txt">
               <b>Marcas que amas</b>
               <span>e.l.f, NYX, Maybelline y más</span>
             </div>
           </div>
           <div className="trust-item">
-            <span className="trust-ico">🚚</span>
             <div className="trust-txt">
               <b>Envío 48h CDMX</b>
-              <span>A toda la Republica</span>
+              <span>A toda la República</span>
             </div>
           </div>
           <div className="trust-item">
-            <span className="trust-ico">💬</span>
             <div className="trust-txt">
               <b>+500 revendedoras</b>
-              <span>Atencion por WhatsApp</span>
+              <span>Atención por WhatsApp</span>
             </div>
           </div>
         </div>
@@ -332,7 +323,6 @@ export default function Home({
         <div className="cats-grid">
           {CATEGORIAS.map((c) => (
             <a key={c.nombre} href="#lotes" className="cat-card">
-              <div className="cat-emoji">{c.emoji}</div>
               <div className="cat-name serif">{c.nombre}</div>
               <div className="cat-sub">{c.sub}</div>
             </a>
@@ -354,7 +344,6 @@ export default function Home({
         </div>
 
         <div className="freeship-bar">
-          <span className="fs-ico">🚚</span>
           <span className="fs-main">
             <b>ENVÍO POR PAQUETERÍA</b> · aprox. $137 a $250 según tu C.P.
           </span>
@@ -362,7 +351,6 @@ export default function Home({
 
         {/* Costo y tiempo de envío ANTES de pedir datos (evita la sorpresa final) */}
         <div className="envio-aviso">
-          <span className="envio-aviso-ico">📦</span>
           <div>
             <b>¿Cuánto cuesta el envío?</b>
             <p>
@@ -429,7 +417,7 @@ export default function Home({
                   ) : (
                     <div className="lote-img-ph">
                       <div className="ph-emoji">💄</div>
-                      <p>Foto proximamente</p>
+                      <p>Foto próximamente</p>
                     </div>
                   )}
                   <div className="lote-badge">{l.piezas} piezas</div>
@@ -456,7 +444,7 @@ export default function Home({
                       <span className="lote-currency">MXN</span>
                     </div>
                     <div className="ppu-pill">
-                      💸 <b>${ppu}</b> por pieza
+                      <b>${ppu}</b> por pieza
                     </div>
                     {ahorro > 0 && (
                       <div className="save-line">
@@ -498,7 +486,7 @@ export default function Home({
                         </button>
                         <button
                           className="btn-cart"
-                          title="Anadir al carrito"
+                          title="Añadir al carrito"
                           onClick={(e) => {
                             e.stopPropagation();
                             agregarLote(l, 1);
@@ -689,8 +677,8 @@ export default function Home({
             <div className="step-num serif">3</div>
             <div className="step-title serif">Confirmamos</div>
             <div className="step-desc">
-              Te enviamos confirmacion por WhatsApp con el desglose de tu lote y
-              numero de seguimiento.
+              Te enviamos confirmación por WhatsApp con el desglose de tu lote y
+              número de seguimiento.
             </div>
           </div>
           <div className="step">
@@ -715,7 +703,6 @@ export default function Home({
         <div className="testi-grid">
           {GARANTIAS.map((g) => (
             <div className="testi-card garantia-card" key={g.titulo}>
-              <div className="garantia-ico">{g.icono}</div>
               <b className="garantia-tit">{g.titulo}</b>
               <p className="testi-text">{g.texto}</p>
             </div>
@@ -795,12 +782,10 @@ export default function Home({
             className="guia-mini"
             href="/guias/cuanto-cuesta-empezar-a-vender-maquillaje"
           >
-            <span className="guia-mini-ico">💸</span>
             <b>¿Cuánto cuesta empezar a vender maquillaje?</b>
             <span>Números reales: lotes, envío, comisiones y ganancia.</span>
           </Link>
           <Link className="guia-mini" href="/guias/que-lote-de-maquillaje-comprar">
-            <span className="guia-mini-ico">📦</span>
             <b>¿Qué lote me conviene?</b>
             <span>Cuál elegir según tu presupuesto y cómo vendes.</span>
           </Link>
@@ -808,7 +793,6 @@ export default function Home({
             className="guia-mini"
             href="/guias/maquillaje-centro-cdmx-vs-original-importado"
           >
-            <span className="guia-mini-ico">⚖️</span>
             <b>Centro de CDMX vs. original importado</b>
             <span>Comparativa honesta: cuál negocio es el tuyo.</span>
           </Link>
@@ -816,7 +800,6 @@ export default function Home({
             className="guia-mini"
             href="/guias/como-vender-maquillaje-al-mayoreo"
           >
-            <span className="guia-mini-ico">🛍️</span>
             <b>Cómo empezar a vender al mayoreo</b>
             <span>Cómo poner precios y dónde vender.</span>
           </Link>
@@ -877,7 +860,7 @@ export default function Home({
                   {fmx(loteActivo.precio)} MXN
                 </span>
                 <span className="modal-ppu">
-                  💸 ${(loteActivo.precio / loteActivo.piezas).toFixed(0)} por
+                  ${(loteActivo.precio / loteActivo.piezas).toFixed(0)} por
                   pieza
                 </span>
               </div>
@@ -891,7 +874,7 @@ export default function Home({
                 if (g.ganancia <= 0) return null;
                 return (
                   <div className="modal-ganancia">
-                    <div className="mg-tit">💰 Tu negocio con este lote</div>
+                    <div className="mg-tit">Tu negocio con este lote</div>
                     <div className="mg-row">
                       <span>Inviertes</span>
                       <b>{fmx(loteActivo.precio * qtyActual)}</b>
@@ -936,7 +919,7 @@ export default function Home({
               <div className="total-box">
                 <div>
                   <div className="total-label">Total</div>
-                  <div className="total-sub">+ envio al confirmar</div>
+                  <div className="total-sub">+ envío al confirmar</div>
                 </div>
                 <div className="total-val serif">
                   {fmx(loteActivo.precio * qtyActual)}
@@ -952,7 +935,7 @@ export default function Home({
                 ) : (
                   <>
                     <button className="btn-add-cart" onClick={agregarDesdeModal}>
-                      + Anadir al carrito
+                      Añadir al carrito
                     </button>
                     <div className="modal-btns">
                       <button className="btn-mp-sm" onClick={checkoutMP}>
@@ -969,6 +952,6 @@ export default function Home({
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }

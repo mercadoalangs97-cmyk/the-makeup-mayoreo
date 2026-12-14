@@ -33,7 +33,6 @@ export default async function AmareaCatalogo() {
         categorias={categorias}
         marcas={marcas}
         error={error}
-        modo="catalogo"
       />
       <SiteFooter />
     </>

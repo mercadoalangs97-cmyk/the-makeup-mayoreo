@@ -1,90 +1,56 @@
 import Link from "next/link";
+import { WPP } from "../lib/lotes";
 import { NEGOCIO, NEGOCIO_DIR } from "../lib/site";
 import WppLink from "./WppLink";
+import s from "./marca.module.css";
 
+/** Pie único del sitio. Las formas de pago son las que de verdad se aceptan hoy. */
 export default function SiteFooter() {
   return (
-    <footer>
-      <div className="footer-inner">
-        <div className="footer-grid">
+    <div className={`${s.inicio} ${s.marco}`}>
+      <footer className={s.pie}>
+        <div className={s.pieGrid}>
           <div>
-            <div className="footer-brand serif">The Makeup Mayoreo</div>
-            <div className="footer-brand-sub">CDMX</div>
-            <p className="footer-desc">
-              Las mejores marcas de beauty para revendedoras y consumidoras:
-              e.l.f, NYX, Maybelline, L&apos;Oréal, Pixi y más.
-            </p>
-            <address className="footer-contacto">
-              📍 {NEGOCIO_DIR}
-              <br />
-              📱{" "}
-              <WppLink href={`https://wa.me/${NEGOCIO.whatsapp}`} fuente="whatsapp_footer_tel">
-                {NEGOCIO.telefono}
-              </WppLink>
-              <br />
-              ✉️ <a href={`mailto:${NEGOCIO.email}`}>{NEGOCIO.email}</a>
+            <span className={s.logo}>THE MAKEUP</span>
+            <p>Maquillaje original, por pieza y al mayoreo.</p>
+            <address>
+              {NEGOCIO_DIR}<br />
+              <a href={`mailto:${NEGOCIO.email}`}>{NEGOCIO.email}</a>
             </address>
           </div>
           <div>
-            <div className="footer-links-title">Tienda</div>
-            <ul className="footer-links">
-              <li>
-                <Link href="/amarea">Productos</Link>
-              </li>
-              <li>
-                <Link href="/amarea?ver=filtros">Categorías</Link>
-              </li>
-              <li>
-                <Link href="/guias">Guías de maquillaje</Link>
-              </li>
-              <li>
-                <WppLink href="https://wa.me/5215658146140" fuente="whatsapp_footer">
-                  WhatsApp
-                </WppLink>
-              </li>
-            </ul>
+            <b>Puntos de entrega</b>
+            <span>Bosques de Aragón</span>
+            <span>Colonia Sinatel</span>
+            <small>Solo lotes, con cita. No tenemos tienda física.</small>
           </div>
           <div>
-            <div className="footer-links-title">Ayuda</div>
-            <ul className="footer-links">
-              <li>
-                <Link href="/rastreo">Rastrea tu pedido</Link>
-              </li>
-              <li>
-                <Link href="/nosotros">Quiénes somos</Link>
-              </li>
-              <li>
-                <Link href="/contacto">Contacto</Link>
-              </li>
-              <li>
-                <Link href="/devoluciones">Cambios y devoluciones</Link>
-              </li>
-              <li>
-                <Link href="/terminos">Términos y condiciones</Link>
-              </li>
-              <li>
-                <Link href="/privacidad">Aviso de Privacidad</Link>
-              </li>
-            </ul>
-            <div className="footer-pay">
-              <span className="pay-chip">Visa</span>
-              <span className="pay-chip">Mastercard</span>
-              <span className="pay-chip">Depósito OXXO</span>
-              <span className="pay-chip">SPEI</span>
-              <span className="pay-chip">OXXO</span>
-            </div>
+            <b>Tienda</b>
+            <Link href="/amarea">Productos por pieza</Link>
+            <Link href="/mayoreo">Lotes de mayoreo</Link>
+            <Link href="/guias">Guías de maquillaje</Link>
+            <Link href="/rastreo">Rastrea tu pedido</Link>
+          </div>
+          <div>
+            <b>Ayuda</b>
+            <Link href="/nosotros">Quiénes somos</Link>
+            <Link href="/contacto">Contacto</Link>
+            <Link href="/devoluciones">Cambios y devoluciones</Link>
+            <Link href="/terminos">Términos y condiciones</Link>
+            <Link href="/privacidad">Aviso de privacidad</Link>
+          </div>
+          <div>
+            <b>¿Dudas? Escríbenos</b>
+            <WppLink href={`https://wa.me/${WPP}`} fuente="whatsapp_footer" className={s.btnClaro}>WhatsApp</WppLink>
+            <span>{NEGOCIO.telefono}</span>
           </div>
         </div>
-        <div className="footer-bottom">
-          <span>© 2026 The Makeup CDMX · Pagos seguros · Marcas 100% originales</span>
-          <Link
-            href="/mayoreo"
-            style={{ color: "inherit", textDecoration: "underline", opacity: 0.85 }}
-          >
-            ¿Eres revendedora? Ver mayoreo →
-          </Link>
+        <div className={s.pagos}>
+          <span>Formas de pago</span>
+          <i>SPEI</i><i>Depósito en OXXO</i><i>Contra entrega (CDMX y Edomex, lotes)</i>
+          <small>© 2026 The Makeup CDMX</small>
         </div>
-      </div>
-    </footer>
+      </footer>
+    </div>
   );
 }

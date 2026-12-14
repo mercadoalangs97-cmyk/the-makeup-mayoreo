@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useCart } from "../lib/cart";
-import WppLink from "../components/WppLink";
-import { WPP } from "../lib/lotes";
-import s from "./inicio.module.css";
+import WppLink from "./WppLink";
+import { ENVIO_AMAREA_GRATIS_DESDE, WPP, fmx } from "../lib/lotes";
+import s from "./marca.module.css";
+
+export type Seccion = "inicio" | "amarea" | "mayoreo" | "landing";
 
 const MENU = [
   { t: "Por pieza", h: "/amarea" },
@@ -15,12 +18,22 @@ const MENU = [
   { t: "Preguntas", h: "/#faq" },
 ];
 
-export default function EncabezadoInicio({ conResenas }: { conResenas: boolean }) {
+// Encabezado único del sitio. En AMARÉA lleva buscador en vez de WhatsApp.
+export default function Encabezado({
+  seccion = "landing",
+  conResenas = true,
+}: {
+  seccion?: Seccion;
+  conResenas?: boolean;
+}) {
+  const ruta = usePathname() || "/";
+  const esCatalogo = seccion === "amarea";
   const { count, openCart } = useCart();
   const [abierto, setAbierto] = useState(false);
   const menu = MENU.filter((m) => conResenas || m.h !== "/#resenas");
 
   return (
+    <>
     <header className={s.header}>
       <div className={s.headerInner}>
         <button
@@ -37,10 +50,25 @@ export default function EncabezadoInicio({ conResenas }: { conResenas: boolean }
         <Link href="/" className={s.logo}>THE MAKEUP</Link>
         <div id="menu-inicio" className={s.menu + (abierto ? " " + s.menuAbierto : "")}>
           {menu.map((m) => (
-            <Link key={m.h} href={m.h} onClick={() => setAbierto(false)}>{m.t}</Link>
+            <Link key={m.h} href={m.h} aria-current={ruta.startsWith(m.h) ? "page" : undefined} onClick={() => setAbierto(false)}>{m.t}</Link>
           ))}
         </div>
         <div className={s.headerAcc}>
+          {esCatalogo ? (
+            <button
+              className={s.carrito}
+              onClick={() => {
+                // El buscador vive en el catálogo; desde una ficha se va para allá.
+                if (ruta === "/amarea") window.dispatchEvent(new Event("amarea-toggle-search"));
+                else window.location.href = "/amarea?ver=buscar";
+              }}
+              aria-label="Buscar productos"
+            >
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />
+              </svg>
+            </button>
+          ) : (
           <WppLink
             href={`https://wa.me/${WPP}?text=${encodeURIComponent("Hola! Me interesa un producto")}`}
             fuente="whatsapp_header"
@@ -48,6 +76,7 @@ export default function EncabezadoInicio({ conResenas }: { conResenas: boolean }
           >
             Escríbenos por WhatsApp
           </WppLink>
+          )}
           <button className={s.carrito} onClick={openCart} aria-label={`Abrir carrito${count ? `, ${count} artículos` : ""}`}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
@@ -58,5 +87,16 @@ export default function EncabezadoInicio({ conResenas }: { conResenas: boolean }
         </div>
       </div>
     </header>
+    {seccion === "amarea" && (
+      <div className={s.seccion + " " + s.seccionRoja}>
+        <span className={s.mano}>AMARÉA</span><b>Envío GRATIS desde {fmx(ENVIO_AMAREA_GRATIS_DESDE)}</b> en piezas sueltas
+      </div>
+    )}
+    {seccion === "mayoreo" && (
+      <div className={s.seccion + " " + s.seccionAzul}>
+        <span className={s.mano}>Mayoreo</span><b>Envíos a todo México</b>, según tu código postal
+      </div>
+    )}
+    </>
   );
 }

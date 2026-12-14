@@ -28,28 +28,18 @@ function norm(s: string): string {
 type Orden = "destacados" | "precio-asc" | "precio-desc";
 const PER_PAGE = 24;
 
-// Banner de la home (imagen de modelo, tonos AMARÉA). Se sirve optimizada (WebP)
-// vía imgOpt. El espacio libre queda a la izquierda para el texto.
-const HERO_IMG =
-  "https://yekvehkmgunoafccwmyp.supabase.co/storage/v1/object/public/product-photos/sitio/hero-amarea.png";
-
 export default function ShopClient({
   productos,
   categorias,
   marcas,
   error,
-  modo = "catalogo",
 }: {
   productos: Producto[];
   categorias: string[];
   marcas: string[];
   error: string | null;
-  // "home" = landing informativa (destacados + botón a /amarea).
-  // "catalogo" = /amarea, catálogo completo paginado con filtros.
-  modo?: "home" | "catalogo";
 }) {
   const { add } = useCart();
-  const esHome = modo === "home";
   const [cat, setCat] = useState<string>("Todas");
   const [marca, setMarca] = useState<string>("Todas");
   const [query, setQuery] = useState<string>("");
@@ -72,17 +62,15 @@ export default function ShopClient({
     return () => window.removeEventListener("amarea-toggle-search", onToggle);
   }, []);
 
-  // En el catálogo, si llegan con ?ver=filtros (desde "Categorías") abrimos el
-  // panel de filtros automáticamente.
+  // ?ver=filtros abre el panel de filtros; ?ver=buscar, el buscador.
   useEffect(() => {
-    if (
-      !esHome &&
-      typeof window !== "undefined" &&
-      window.location.search.includes("ver=filtros")
-    ) {
-      setFiltrosDrawerOpen(true);
+    const ver = new URLSearchParams(window.location.search).get("ver");
+    if (ver === "filtros") setFiltrosDrawerOpen(true);
+    if (ver === "buscar") {
+      setBuscarOpen(true);
+      setTimeout(() => searchRef.current?.focus(), 60);
     }
-  }, [esHome]);
+  }, []);
 
   // Búsqueda inicial desde ?q= (SearchAction de Google + búsquedas compartibles).
   useEffect(() => {
@@ -181,26 +169,6 @@ export default function ShopClient({
     return [...new Set(filtrados.map((p) => p.marcaNorm))].slice(0, 5);
   }, [filtrados, qn]);
 
-  // DESTACADOS de la home: selección variada (una por marca, hasta 8). Lista
-  // para pasar a "Más vendidos" reales cuando haya datos de ventas.
-  const destacados = useMemo(() => {
-    const porMarca = new Map<string, Producto & { tonos: number }>();
-    for (const p of productosVista) {
-      if (!porMarca.has(p.marcaNorm)) porMarca.set(p.marcaNorm, p);
-    }
-    const sel = [...porMarca.values()];
-    if (sel.length < 8) {
-      const ya = new Set(sel.map((p) => p.sku));
-      for (const p of productosVista) {
-        if (sel.length >= 8) break;
-        if (!ya.has(p.sku)) sel.push(p);
-      }
-    }
-    return sel.slice(0, 8);
-  }, [productosVista]);
-
-  const hayFiltro = query.trim().length > 0 || activos > 0;
-
   const ordenados = useMemo(() => {
     if (orden === "precio-asc")
       return [...filtrados].sort(
@@ -210,7 +178,11 @@ export default function ShopClient({
       return [...filtrados].sort(
         (a, b) => (b.precio_mxn ?? -Infinity) - (a.precio_mxn ?? -Infinity)
       );
-    return filtrados;
+    // Destacados: primero el maquillaje; peines, brochas y esponjas al final.
+    return [...filtrados].sort(
+      (a, b) =>
+        Number(a.categoria === "Accesorios") - Number(b.categoria === "Accesorios")
+    );
   }, [filtrados, orden]);
 
   const totalPaginas = Math.max(1, Math.ceil(ordenados.length / PER_PAGE));
@@ -265,7 +237,7 @@ export default function ShopClient({
             ) : (
               <div className="prod-img-ph">💄</div>
             )}
-            {multi && <span className="prod-tonos">🎨 {p.tonos} tonos</span>}
+            {multi && <span className="prod-tonos">{p.tonos} tonos</span>}
           </div>
           <div className="prod-marca">{p.marcaNorm}</div>
           <div className="prod-nombre" title={nombre}>
@@ -287,7 +259,7 @@ export default function ShopClient({
           </div>
           {multi ? (
             <Link href={`/amarea/${p.sku}`} className="prod-add">
-              Elegir tono →
+              Elegir tono
             </Link>
           ) : (
             <button
@@ -385,56 +357,28 @@ export default function ShopClient({
 
   return (
     <main>
-      {/* HERO. En la home es el aspiracional (aquí irá la imagen de modelo
-          después); en el catálogo, un título compacto. */}
-      {esHome ? (
-        <section className="hero-banner">
-          <div className="hero-banner-media">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {/* srcset: el celular baja la versión de 640px, no la de 1600.
-                Es la imagen más grande de la página (define el LCP). */}
-            <img
-              className="hero-banner-img"
-              src={imgOpt(HERO_IMG, 1600) ?? HERO_IMG}
-              srcSet={
-                [640, 900, 1280, 1600]
-                  .map((w) => `${imgOpt(HERO_IMG, w)} ${w}w`)
-                  .join(", ") || undefined
-              }
-              sizes="100vw"
-              alt="Maquillaje de las mejores marcas de beauty — AMARÉA"
-              fetchPriority="high"
-              decoding="async"
-              width={1600}
-              height={900}
-            />
+      <section className="tm-hero tm-hero-chico">
+        <div className="tm-hero-in">
+          <h1 className="serif">
+            Maquillaje original <em>por pieza</em>
+          </h1>
+          <p>
+            e.l.f., NYX, Maybelline, L&apos;Oréal y más, con envío a todo México.
+          </p>
+          <div className="tm-cats" role="group" aria-label="Categorías">
+            {["Todas", ...categorias].map((c) => (
+              <button
+                key={c}
+                className={cat === c ? "on" : ""}
+                aria-pressed={cat === c}
+                onClick={() => setCat(c)}
+              >
+                {c}
+              </button>
+            ))}
           </div>
-          <div className="hero-banner-inner">
-            <div className="hero-banner-content">
-              <div className="hero-banner-eyebrow">AMARÉA · Belleza por pieza</div>
-              <h1 className="hero-banner-h1 serif">
-                Las mejores marcas de beauty <em>a un clic</em>
-              </h1>
-              <p className="hero-banner-sub">
-                e.l.f, NYX, Maybelline, L&apos;Oréal y más. Envío a todo México,
-                con pago seguro.
-              </p>
-              <Link href="/amarea" className="hero-banner-cta">
-                Ver productos →
-              </Link>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <section className="shop-hero shop-hero-compact">
-          <div className="shop-hero-inner">
-            <h1 className="shop-hero-h1 serif">Todos los productos</h1>
-            <p className="shop-hero-sub">
-              Catálogo completo de AMARÉA — filtra por categoría, marca y precio.
-            </p>
-          </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       <section className="section shop-section">
         {error ? (
@@ -446,20 +390,6 @@ export default function ShopClient({
           <div className="shop-error">
             <p>Aún no hay productos disponibles.</p>
           </div>
-        ) : esHome ? (
-          /* ================= HOME: Destacados + botón a /amarea ================= */
-          <>
-            {buscador}
-            <div className="shop-destacados-head">
-              <h2 className="serif">⭐ Destacados</h2>
-            </div>
-            <div className="prod-grid">{destacados.map(renderCard)}</div>
-            <div className="shop-vertodos-wrap">
-              <Link href="/amarea" className="shop-vertodos-btn">
-                Ver todos los productos →
-              </Link>
-            </div>
-          </>
         ) : (
           /* ================= CATÁLOGO /amarea: todo paginado + filtros ========= */
           <>

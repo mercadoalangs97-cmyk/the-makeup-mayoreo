@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { Cormorant_Garamond, Jost } from "next/font/google";
+import { Caveat, Cormorant_Garamond, Jost } from "next/font/google";
 import "./globals.css";
+import "./rediseno.css";
 import { CartProvider } from "./lib/cart";
 import { GA_ID, META_PIXEL_ID, GOOGLE_ADS_ID } from "./lib/analytics";
 import Visita from "./components/Visita";
@@ -28,6 +29,9 @@ const cormorant = Cormorant_Garamond({
   display: "swap",
   variable: "--font-cormorant",
 });
+
+// Acentos "a mano" del rediseño.
+const caveat = Caveat({ subsets: ["latin"], weight: ["600"], display: "swap", variable: "--font-caveat" });
 
 // Imagen que aparece al compartir el link (WhatsApp, Facebook, iMessage…).
 const OG_IMG =
@@ -87,7 +91,7 @@ export default function RootLayout({
   // lang="es-MX" y no "es" a secas: los buscadores usan el idioma como pista
   // de país, y en "es" genérico competimos contra fuentes de España.
   return (
-    <html lang="es-MX" className={`${jost.variable} ${cormorant.variable}`}>
+    <html lang="es-MX" className={`${jost.variable} ${cormorant.variable} ${caveat.variable}`}>
       <head>
         {/* Las fotos viven en Supabase Storage: abrir la conexión desde el
             principio adelanta la carga de la imagen principal (LCP). */}

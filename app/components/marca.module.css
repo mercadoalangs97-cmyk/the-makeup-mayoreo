@@ -1,4 +1,5 @@
-/* Inicio (rediseño 14-dic-2026). Paleta del brief de Alan. */
+/* Marca The Makeup + AMARÉA (rediseño 14-dic-2026): inicio, encabezado y pie de todo el sitio. */
+.marco{display:contents!important}
 .inicio{--crema:#FFF8F1;--rosa:#FCE6EA;--vino:#5E1329;--tinta:#2A1519;--gris:#6E5159;--rojo:#B01E3A;--azul:#274A8A;
   background:var(--crema);color:var(--tinta);overflow-x:clip;font-variant-numeric:lining-nums}
 .inicio h1,.inicio h2,.inicio h3{font-family:var(--font-cormorant),serif;font-weight:500;line-height:1}
@@ -220,3 +221,12 @@ a.lote:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(94,19,41,.12
   .pieGrid a:not(.btnClaro){padding:6px 0}
   .pagos small{margin-left:0;width:100%}
 }
+
+/* Franja de sección bajo el menú: dice en cuál de las dos marcas estás */
+.seccion{color:#fff;text-align:center;padding:9px 20px;font-size:14px;letter-spacing:.02em}
+.seccion b{font-weight:500}
+.seccion .mano{color:inherit;font-size:21px;margin-right:12px}
+.seccionRoja{background:var(--rojo)}
+.seccionAzul{background:var(--azul)}
+.menu a[aria-current]{color:var(--rojo);font-weight:500}
+@media (max-width:860px){.seccion{font-size:13px;padding:7px 14px}.seccion .mano{font-size:19px;margin-right:8px}}

@@ -204,7 +204,7 @@ export default function ProductoDetalle({
             if (!may) return null;
             return (
               <div className="pd-mayoreo">
-                💰 <b>Precio de mayoreo:</b> a partir de {may.desde} piezas,{" "}
+                <b>Precio de mayoreo:</b> a partir de {may.desde} piezas,{" "}
                 <b>{fmx(may.precio)} c/u</b>. Las piezas se cuentan entre todos
                 los colores, y el descuento se aplica solo en el carrito.
                 {may.nota ? <div style={{ marginTop: 4 }}>{may.nota}</div> : null}
@@ -218,7 +218,7 @@ export default function ProductoDetalle({
               <span className="pd-stock-out">● Agotado por ahora</span>
             ) : low ? (
               <span className="pd-stock-low">
-                🔥 {stock === 1 ? "¡Solo queda 1 pieza!" : `¡Solo quedan ${stock} piezas!`}
+                ● {stock === 1 ? "¡Solo queda 1 pieza!" : `¡Solo quedan ${stock} piezas!`}
               </span>
             ) : (
               <span className="pd-stock-ok">● Disponible</span>
@@ -302,9 +302,9 @@ export default function ProductoDetalle({
 
           {/* Sellos de confianza */}
           <div className="pd-trust">
-            <span>💄 Marcas originales</span>
-            <span>🔒 Pago seguro</span>
-            <span>🚚 Envío a todo México</span>
+            <span>Original y sellado</span>
+            <span>Pago por SPEI u OXXO</span>
+            <span>Envío a todo México</span>
           </div>
 
           {/* Secciones desplegables estilo Ginebra */}

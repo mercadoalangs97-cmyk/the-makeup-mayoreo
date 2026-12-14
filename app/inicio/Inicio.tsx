@@ -1,28 +1,21 @@
 import Link from "next/link";
-import { Caveat } from "next/font/google";
 import { ENVIO_AMAREA_GRATIS_DESDE, ENVIO_AMAREA_TARIFA, LOTES, WPP, fmx } from "../lib/lotes";
-import { NEGOCIO, NEGOCIO_DIR } from "../lib/site";
 import { imgOpt } from "../lib/img";
 import { nombreDisplay, nombreCorto } from "../lib/productos";
 import type { Favorito } from "../lib/favoritos";
 import type { OpinionPublica } from "../lib/opiniones";
 import WppLink from "../components/WppLink";
-import EncabezadoInicio from "./EncabezadoInicio";
+import SiteHeader from "../components/SiteHeader";
+import SiteFooter from "../components/SiteFooter";
 import BotonAgregar from "./BotonAgregar";
-import s from "./inicio.module.css";
+import s from "../components/marca.module.css";
 
 // Inicio de The Makeup + AMARÉA (rediseño de Alan, 14-dic-2026).
 // Todo lo que se afirma aquí es real: precios de LOTES, reseñas publicadas desde
 // el panel, fotos de lotes armados. Lo que no haya, no se pinta.
-const caveat = Caveat({ subsets: ["latin"], weight: ["600"], display: "swap", variable: "--font-caveat" });
 
 const wa = (msg: string) => `https://wa.me/${WPP}?text=${encodeURIComponent(msg)}`;
 
-const BENEFICIOS = [
-  "Paga por SPEI o depósito en OXXO",
-  "Envíos a toda la República",
-  "Marcas originales y selladas",
-];
 const LETRERO = ["Original", "Sellado", "Importado de EE. UU.", "Envíos a todo México", "Por pieza", "Al mayoreo"];
 
 const PASOS = [
@@ -103,11 +96,8 @@ export default function Inicio({
   };
 
   return (
-    <div className={`${s.inicio} ${caveat.variable}`}>
-      <div className={s.beneficios}>
-        {BENEFICIOS.map((b) => <span key={b}>{b}</span>)}
-      </div>
-      <EncabezadoInicio conResenas={opiniones.length > 0} />
+    <div className={s.inicio}>
+      <SiteHeader variant="inicio" conResenas={opiniones.length > 0} />
 
       <main>
         <section className={s.hero}>
@@ -316,49 +306,7 @@ export default function Inicio({
         </section>
       </main>
 
-      <footer className={s.pie}>
-        <div className={s.pieGrid}>
-          <div>
-            <span className={s.logo}>THE MAKEUP</span>
-            <p>Maquillaje original, por pieza y al mayoreo.</p>
-            <address>
-              {NEGOCIO_DIR}<br />
-              <a href={`mailto:${NEGOCIO.email}`}>{NEGOCIO.email}</a>
-            </address>
-          </div>
-          <div>
-            <b>Puntos de entrega</b>
-            <span>Bosques de Aragón</span>
-            <span>Colonia Sinatel</span>
-            <small>Solo lotes, con cita. No tenemos tienda física.</small>
-          </div>
-          <div>
-            <b>Tienda</b>
-            <Link href="/amarea">Productos por pieza</Link>
-            <Link href="/mayoreo">Lotes de mayoreo</Link>
-            <Link href="/guias">Guías de maquillaje</Link>
-            <Link href="/rastreo">Rastrea tu pedido</Link>
-          </div>
-          <div>
-            <b>Ayuda</b>
-            <Link href="/nosotros">Quiénes somos</Link>
-            <Link href="/contacto">Contacto</Link>
-            <Link href="/devoluciones">Cambios y devoluciones</Link>
-            <Link href="/terminos">Términos y condiciones</Link>
-            <Link href="/privacidad">Aviso de privacidad</Link>
-          </div>
-          <div>
-            <b>¿Dudas? Escríbenos</b>
-            <WppLink href={`https://wa.me/${WPP}`} fuente="whatsapp_footer" className={s.btnClaro}>WhatsApp</WppLink>
-            <span>{NEGOCIO.telefono}</span>
-          </div>
-        </div>
-        <div className={s.pagos}>
-          <span>Formas de pago</span>
-          <i>SPEI</i><i>Depósito en OXXO</i><i>Contra entrega (CDMX y Edomex, lotes)</i>
-          <small>© 2026 The Makeup CDMX</small>
-        </div>
-      </footer>
+      <SiteFooter />
 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
     </div>
