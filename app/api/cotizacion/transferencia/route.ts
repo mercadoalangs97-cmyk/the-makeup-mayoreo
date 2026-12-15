@@ -4,6 +4,7 @@ import { createAdminSupabase, createServerSupabase } from "../../../lib/supabase
 import { itemsDeCotizacion, loteFisicoOcupado, resolverItems } from "../../../lib/cotItems";
 import { enviarCorreosVenta, type OrdenCorreo } from "../../../lib/email";
 import { LOTES } from "../../../lib/lotes";
+import { fuenteValida } from "../../../lib/origen";
 import { esBotAutorizado } from "../../../lib/botAuth";
 
 // La clienta pagó por TRANSFERENCIA (fuera de Mercado Pago). Aquí se registra
@@ -146,6 +147,7 @@ export async function POST(req: Request) {
     ...(idx === 0 && descuento > 0 ? { descuento } : {}),
   }));
 
+  const origen = fuenteValida(g.origen_visita);
   const envioOrden = {
     ...env,
     modo: "cotizar",
@@ -157,6 +159,7 @@ export async function POST(req: Request) {
     cotizacion: id,
     metodo_pago: "transferencia",
     referencia_pago: txt(body.referencia).slice(0, 60) || null,
+    ...(origen ? { origen_visita: origen } : {}),
   };
 
   // Si la clienta ya le había dado a "Pagar", esa orden existe sin saldar:

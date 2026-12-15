@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { leerOrigen } from "../lib/origenCliente";
 import Link from "next/link";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
@@ -283,6 +284,7 @@ export default function CheckoutPage() {
           envio: f,
           envioServicio: envioSel || undefined,
           cupon: cuponInfo?.codigo || undefined,
+          origen: leerOrigen() || undefined,
         }),
       });
       const data = await res.json();

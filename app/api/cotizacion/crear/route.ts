@@ -5,6 +5,7 @@ import { cotizarEnvioReal, filtrarPaqueterias,
 } from "../../../lib/skydropx";
 import { type Paquete } from "../../../lib/lotes";
 import { limpiarItems, resolverItems, type ItemCot } from "../../../lib/cotItems";
+import { fuenteValida } from "../../../lib/origen";
 import { esBotAutorizado, usuarioBot } from "../../../lib/botAuth";
 
 // Crea una COTIZACIÓN desde la app de inventario (otro dominio → CORS abierto,
@@ -83,6 +84,8 @@ export async function POST(req: Request) {
     /** Contra entrega en CDMX/Edomex (bot, auditoría 3-dic-2026): sin paquetería ni costo de envío; se paga el
      *  10 % de anticipo por transferencia y el resto al entregar en el punto elegido. */
     contraEntrega?: { punto?: string };
+    /** De dónde llegó la clienta, si el bot lo sabe por su conversación (lib/origen.ts). */
+    origen?: string;
   };
   try {
     body = await req.json();
@@ -219,6 +222,7 @@ export async function POST(req: Request) {
 
   const sb = createAdminSupabase();
 
+  const origen = fuenteValida(body.origen);
   const campos = {
     // lote_id/qty se conservan por compatibilidad con lo ya guardado.
     lote_id: loteItem ? loteItem.ref : null,
@@ -227,7 +231,7 @@ export async function POST(req: Request) {
     cliente_nombre: (body.clienteNombre || envio.nombre).trim().slice(0, 60),
     // Guardamos la caja usada: al generar la guía se reutiliza la misma medida
     // con la que se cotizó, para que el costo no cambie.
-    envio: { ...envio, ...(paqueteUsado ? { paquete: paqueteUsado } : {}), ...(puntoCE ? { contra_entrega: puntoCE } : {}) },
+    envio: { ...envio, ...(paqueteUsado ? { paquete: paqueteUsado } : {}), ...(puntoCE ? { contra_entrega: puntoCE } : {}), ...(origen ? { origen_visita: origen } : {}) },
     envio_costo: costo,
     envio_paqueteria: paqueteria,
     envio_servicio: servicio,
@@ -245,7 +249,7 @@ export async function POST(req: Request) {
   if (idEditar) {
     const { data: previa } = await sb
       .from("cotizaciones")
-      .select("id,pagada")
+      .select("id,pagada,envio")
       .eq("id", idEditar)
       .maybeSingle();
     if (!previa) return json({ error: "Esa cotización ya no existe." }, 404);
@@ -255,6 +259,9 @@ export async function POST(req: Request) {
         409
       );
     }
+    // El origen con el que nació la cotización no se pierde al editarla.
+    const origenPrevio = fuenteValida((previa.envio as Record<string, unknown> | null)?.origen_visita);
+    if (origenPrevio) campos.envio = { ...campos.envio, origen_visita: origenPrevio };
     const { error: errUp } = await sb
       .from("cotizaciones")
       .update({ ...campos, editada_en: Date.now(), creada_por: user.email || "" })

@@ -1,6 +1,7 @@
 "use client";
 
 import { ACEPTA_TARJETA, FACTURA_CORTO, FORMAS_PAGO, FORMAS_PAGO_CORTO, mayus } from "../lib/cobro";
+import { conRefWpp } from "../lib/origenCliente";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -203,7 +204,7 @@ export default function Home({
       "\n\n¿Me confirma disponibilidad y datos de pago?";
     gaLead("whatsapp_lote_" + l.piezas + "pz"); // mide el contacto (conversión de mayoreo)
     window.open(
-      "https://wa.me/" + WPP + "?text=" + encodeURIComponent(msg),
+      conRefWpp("https://wa.me/" + WPP + "?text=" + encodeURIComponent(msg)),
       "_blank"
     );
     closeModal();

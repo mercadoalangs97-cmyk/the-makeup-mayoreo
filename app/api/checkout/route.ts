@@ -10,6 +10,7 @@ import {
 import { cotizarEnvioReal, filtrarPaqueterias,
   precioEnvioAlCliente,
 } from "../../lib/skydropx";
+import { fuenteValida } from "../../lib/origen";
 import { lotesAgotados } from "../../lib/disponibilidad";
 import { mayoreoDeFila, familiasEnMayoreo, precioUnitario } from "../../lib/mayoreo";
 
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
     envio?: Record<string, string>;
     envioServicio?: string; // servicioCode elegido (modo cotizar/lotes)
     cupon?: string; // código de descuento (opcional)
+    origen?: string; // de dónde llegó la visita (lib/origen.ts); puede faltar
   };
   try {
     body = await req.json();
@@ -349,6 +351,7 @@ export async function POST(req: Request) {
   // cotización. Así entra al mismo circuito que las del bot: panel ("Me pagó
   // por transferencia"), bot (seguimiento y confirmación) y Despacho.
   const sb = supabase;
+  const origen = fuenteValida(body.origen);
   const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const nuevoId = () => Array.from({ length: 6 }, () => abc[Math.floor(Math.random() * abc.length)]).join("");
   let id = nuevoId();
@@ -365,7 +368,7 @@ export async function POST(req: Request) {
     qty: loteItem ? loteItem.qty : 1,
     items: itemsOrden.map((it) => ({ tipo: it.tipo, ref: it.ref, qty: it.qty })),
     cliente_nombre: envio.nombre.slice(0, 60),
-    envio: { ...envioConDatos, ...(cupon ? { cupon } : {}) },
+    envio: { ...envioConDatos, ...(cupon ? { cupon } : {}), ...(origen ? { origen_visita: origen } : {}) },
     envio_costo: envioMonto,
     envio_paqueteria: (envioExtra.paqueteria as string) || null,
     envio_servicio: (envioExtra.servicio as string) || null,
