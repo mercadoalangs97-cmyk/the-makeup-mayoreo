@@ -13,7 +13,10 @@ export default function SiteFooter() {
         <div className={s.pieGrid}>
           <div>
             <span className={s.logo}>THE MAKEUP</span>
-            <p>Maquillaje original, por pieza y al mayoreo.</p>
+            <p>
+              The Makeup Mayoreo CDMX. Maquillaje original por pieza y al mayoreo: e.l.f., NYX,
+              Maybelline, L&apos;Oréal, Pixi y más.
+            </p>
             <address>
               {NEGOCIO_DIR}<br />
               <a href={`mailto:${NEGOCIO.email}`}>{NEGOCIO.email}</a>
@@ -29,6 +32,7 @@ export default function SiteFooter() {
             <b>Tienda</b>
             <Link href="/amarea">Productos por pieza</Link>
             <Link href="/mayoreo">Lotes de mayoreo</Link>
+            <Link href="/proveedor-maquillaje">Proveedor de maquillaje</Link>
             <Link href="/guias">Guías de maquillaje</Link>
             <Link href="/rastreo">Rastrea tu pedido</Link>
           </div>

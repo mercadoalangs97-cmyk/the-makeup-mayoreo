@@ -24,16 +24,21 @@ const PASOS = [
   { t: "Recibe", d: "Enviamos a toda la República con número de rastreo, o recoge tu lote en uno de nuestros 2 puntos de entrega." },
 ];
 
+const FOTO_LABIOS =
+  "https://yekvehkmgunoafccwmyp.supabase.co/storage/v1/object/public/product-photos/sitio/elf-glow-reviver.jpg";
+
 const FOTOS = [
   { src: "/inicio/lote-10-700.webp", alt: "Lote real de 10 piezas con e.l.f., Maybelline, L'Oréal y Pixi", t: "para empezar" },
   { src: "/inicio/lote-20-700.webp", alt: "Lote real de 20 piezas con productos de labios, ojos y rostro", t: "un poco de todo" },
   { src: "/inicio/lote-labiales-700.webp", alt: "Lote real de 20 labiales de NYX, L'Oréal, Maybelline y e.l.f.", t: "puros labiales" },
 ];
 
-const PREGUNTAS = [
+const LOTES_MIXTOS = LOTES.filter((l) => l.id.startsWith("mixto-")).sort((a, b) => a.piezas - b.piezas);
+
+const PREGUNTAS: { q: string; a: string; link?: { href: string; t: string } }[] = [
   {
-    q: "¿Los productos son originales?",
-    a: "Sí. Son productos originales y sellados de e.l.f., NYX, Maybelline, L'Oréal y Pixi, entre otras marcas. Son saldos importados de Estados Unidos, por eso el precio. Algún empaque puede traer un detalle por fuera, pero el producto va sellado.",
+    q: "¿Los productos de maquillaje son originales?",
+    a: "Sí. Todo nuestro catálogo es 100% original y sellado, de marcas importadas como e.l.f., NYX Professional Makeup, Maybelline New York, L'Oréal Paris y Pixi. No vendemos imitaciones. Son saldos importados de Estados Unidos, por eso el precio. Algún empaque puede traer un detalle por fuera, pero el producto va sellado.",
   },
   {
     q: "¿Tienen caducidad?",
@@ -44,12 +49,17 @@ const PREGUNTAS = [
     a: "Los lotes los armamos nosotras con variedad de marcas: eliges el tamaño, no pieza por pieza. Por WhatsApp también te mandamos fotos de los lotes que ya están armados, para que escojas el que más te guste.",
   },
   {
-    q: "¿Cuánto cuesta el envío?",
-    a: `En piezas sueltas (AMARÉA) es gratis desde ${fmx(ENVIO_AMAREA_GRATIS_DESDE)}; en compras menores cuesta ${fmx(ENVIO_AMAREA_TARIFA)}. En lotes se cotiza con tu código postal antes de pagar.`,
+    q: "¿Hacen envíos a todo México y cuánto cuestan?",
+    a: `Sí, enviamos a toda la República Mexicana por paquetería con número de rastreo. En piezas sueltas (AMARÉA) es gratis desde ${fmx(ENVIO_AMAREA_GRATIS_DESDE)}; en compras menores cuesta ${fmx(ENVIO_AMAREA_TARIFA)}. En lotes se cotiza con tu código postal antes de pagar.`,
   },
   {
-    q: "¿Cómo puedo pagar?",
+    q: "¿Cómo puedo pagar mi maquillaje?",
     a: `Por ${FORMAS_PAGO}. Si transfieres o depositas, nos mandas tu comprobante por WhatsApp y te confirmamos. En CDMX y Estado de México, los lotes también se pueden pagar contra entrega en nuestros puntos, con 10 % de anticipo.`,
+  },
+  {
+    q: "¿Venden maquillaje al mayoreo para revender?",
+    a: `Sí. Además de la venta por pieza, tenemos lotes de maquillaje al mayoreo para revendedoras, desde ${LOTES_MIXTOS[0].piezas} hasta ${LOTES_MIXTOS[LOTES_MIXTOS.length - 1].piezas} piezas.`,
+    link: { href: "/mayoreo", t: "Conoce los lotes de mayoreo →" },
   },
   {
     q: "¿Dan factura?",
@@ -66,7 +76,7 @@ export default function Inicio({
   opiniones: OpinionPublica[];
   agotados: string[];
 }) {
-  const lotes = LOTES.filter((l) => l.id.startsWith("mixto-")).sort((a, b) => a.piezas - b.piezas);
+  const lotes = LOTES_MIXTOS;
   const enLinea = lotes.filter((l) => !l.wppOnly);
   const primero = enLinea[0]?.id;
   const ultimo = enLinea[enLinea.length - 1]?.id;
@@ -277,6 +287,42 @@ export default function Inicio({
           </section>
         )}
 
+        {/* Texto que Google ya tenía leído del inicio anterior (marcas, categorías y
+            envíos). Sostiene las búsquedas de "maquillaje cdmx" y por marca: no quitar. */}
+        <section className={s.sobre}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imgOpt(FOTO_LABIOS, 700) ?? FOTO_LABIOS}
+            alt="Lip oils e.l.f Glow Reviver en tonos Wild Cherry, Pink Quartz, Cherry Cola y Cinnamon Dreamz — labiales e.l.f originales en México"
+            width={1254}
+            height={1254}
+            loading="lazy"
+            decoding="async"
+          />
+          <div>
+            <span className={s.mano}>por pieza y al mayoreo</span>
+            <h2>Maquillaje original, <em>sin pagar de más</em></h2>
+            <p>
+              En <b>AMARÉA</b> encuentras <b>maquillaje 100% original</b> de las marcas que amas:{" "}
+              <b>e.l.f. Cosmetics, NYX Professional Makeup, Maybelline New York, L&apos;Oréal Paris y Pixi</b>,
+              pieza por pieza y con envío a CDMX, Estado de México y toda la República. Importamos
+              directamente para ofrecerte precios más accesibles que en tienda departamental.
+            </p>
+            <p>
+              Explora <b>labiales</b> mate y glossy, <b>bases y correctores</b> para todo tipo de
+              piel, <b>sombras de ojos</b>, <b>rubores</b>, <b>máscaras de pestañas</b>, productos
+              para <b>cejas</b> y <b>skincare</b>. Y si vendes maquillaje, en <b>The Makeup Mayoreo
+              CDMX</b> armamos lotes surtidos para revendedoras.
+            </p>
+            <ul>
+              <li><Link href="/guias/maquillaje-original-como-saber-si-es-autentico">Cómo saber si un maquillaje es original</Link></li>
+              <li><Link href="/guias/como-elegir-base-de-maquillaje">Cómo elegir tu base</Link></li>
+              <li><Link href="/proveedor-maquillaje">Proveedor de maquillaje original en México</Link></li>
+              <li><Link href="/guias/como-vender-maquillaje-al-mayoreo">Cómo vender maquillaje al mayoreo</Link></li>
+            </ul>
+          </div>
+        </section>
+
         <section id="faq" className={s.faq}>
           <div className={s.titulo}>
             <span className={s.mano}>¿dudas?</span>
@@ -284,7 +330,7 @@ export default function Inicio({
           </div>
           <div className={s.faqLista}>
             {PREGUNTAS.map((f, i) => (
-              <details key={f.q} open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>
+              <details key={f.q} open={i === 0}><summary>{f.q}</summary><p>{f.a}{f.link && <> <Link href={f.link.href}>{f.link.t}</Link></>}</p></details>
             ))}
           </div>
         </section>

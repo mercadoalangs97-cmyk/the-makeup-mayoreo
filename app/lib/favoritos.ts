@@ -2,7 +2,7 @@ import { claveVariante, type Producto } from "./productos";
 
 export type Favorito = Producto & { tonos: number };
 
-// Los 4 de "Favoritos de la semana" (inicio). Se escogen a mano: para cambiarlos
+// Los 8 de "Favoritos de la semana" (inicio). Se escogen a mano: para cambiarlos
 // basta editar esta lista. Si alguno se agota, su lugar lo toma otro producto
 // disponible, de una marca que aún no esté en la fila.
 const ELEGIDOS: RegExp[] = [
@@ -10,9 +10,15 @@ const ELEGIDOS: RegExp[] = [
   /halo glow.*skin tint/i,
   /infall?ible.*fresh wear/i,
   /marsh ?mell?ow.*primer/i,
+  // El primer es de las fichas que más salen en Google; los otros tres ya estaban
+  // enlazados en el inicio anterior. El inicio les pasa fuerza: mantener 8, no 4.
+  /power grip.*matte/i,
+  /mighty patch/i,
+  /on-the-glow.*blush/i,
+  /hydro-?star/i,
 ];
 
-export function favoritosSemana(productos: Producto[], cuantos = 4): Favorito[] {
+export function favoritosSemana(productos: Producto[], cuantos = 8): Favorito[] {
   const tonos = new Map<string, number>();
   for (const p of productos)
     if (p.categoria === "Base")

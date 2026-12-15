@@ -131,6 +131,16 @@ a.lote:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(94,19,41,.12
 
 /* Preguntas */
 .faq{display:grid;grid-template-columns:1fr 1.7fr;gap:40px 64px;padding-top:88px;padding-bottom:88px}
+.inicio .faqLista p a{color:var(--azul);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.sobre{width:100%;max-width:1200px;margin:0 auto;padding:88px 40px 0;display:grid;grid-template-columns:1fr 1.5fr;gap:40px 64px;align-items:center}
+.sobre img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:36px}
+.sobre>div{display:flex;flex-direction:column;gap:16px}
+.sobre h2{font-size:clamp(40px,4.6vw,58px)}
+.sobre p{font-size:17px;line-height:1.6;color:var(--gris)}
+.sobre p b{font-weight:500;color:var(--tinta)}
+.sobre ul{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:10px}
+.sobre li a{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border:1px solid #F2C6D2;border-radius:999px;background:#fff;font-size:15px;color:var(--vino)}
+.sobre li a:hover{border-color:var(--vino)}
 .faqLista details{border-top:1px solid #F2C6D2}
 .faqLista details:last-child{border-bottom:1px solid #F2C6D2}
 .faqLista summary{font-family:var(--font-cormorant),serif;font-size:27px;font-weight:600;line-height:1.15;padding:22px 40px 22px 0;cursor:pointer;list-style:none;position:relative}
@@ -212,6 +222,10 @@ a.lote:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(94,19,41,.12
   .resenasGrid figure{padding:24px;border-radius:22px}
   .resenasGrid blockquote{font-size:21px}
   .faq{grid-template-columns:1fr}
+  .sobre{grid-template-columns:1fr;gap:24px;padding:56px 20px 0}
+  .sobre h2{font-size:42px}
+  .sobre img{aspect-ratio:4/3;border-radius:28px}
+  .sobre li,.sobre li a{width:100%}
   .faqLista summary{font-size:23px;padding-top:18px;padding-bottom:18px}
   .faqLista summary::after{top:13px}
   .cierre{padding:64px 20px}
