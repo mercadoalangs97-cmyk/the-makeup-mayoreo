@@ -333,7 +333,7 @@ export default function ProductoDetalle({
                 <li>Envío a toda la República. Hacemos envíos martes, miércoles y jueves; la paquetería entrega en 2–5 días hábiles desde que sale.</li>
                 <li>Envío GRATIS en piezas sueltas desde {fmx(ENVIO_AMAREA_GRATIS_DESDE)} MXN. Debajo, {fmx(ENVIO_AMAREA_TARIFA)} fijo.</li>
                 <li>Empaque discreto y seguro. {FACTURA_CORTO}</li>
-                <li>Cambios y aclaraciones por WhatsApp dentro de los primeros 7 días.</li>
+                <li>Por higiene no hay cambios ni devoluciones. Si algo llega dañado, defectuoso o equivocado, avísanos por WhatsApp dentro de las 72 horas de recibirlo y lo resolvemos.</li>
               </ul>
             </Seccion>
           </div>
