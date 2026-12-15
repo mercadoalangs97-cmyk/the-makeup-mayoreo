@@ -699,7 +699,7 @@ export default function CotizacionPago({ c }: { c: CotData }) {
               📱 {NEGOCIO.telefono}
             </a>
             <Link href="/nosotros">Quiénes somos</Link>
-            <Link href="/devoluciones">Garantía</Link>
+            <Link href="/devoluciones">Devoluciones</Link>
             <Link href="/rastreo">Rastreo de pedidos</Link>
           </div>
         </div>

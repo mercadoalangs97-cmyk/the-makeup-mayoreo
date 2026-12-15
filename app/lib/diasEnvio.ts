@@ -1,14 +1,14 @@
 // ============================================================================
 //  DÍAS DE ENVÍO
 // ============================================================================
-// Los paquetes salen solo martes, miércoles y jueves (Alan, 9-nov-2026), menos
-// los festivos. Un pago acreditado antes de las 12:00 de un día de envío sale
+// Los paquetes salen de martes a viernes (Alan, 15-dic-2026), nunca en lunes ni
+// en festivos. Un pago acreditado antes de las 12:00 de un día de envío sale
 // ese mismo día; el resto sale el siguiente día de envío. La misma regla vive
 // en el bot (makeup-bot/src/dias-envio.ts): si cambia, cambiar las dos copias.
 
-export const DIAS_ENVIO = "martes, miércoles y jueves";
+export const DIAS_ENVIO = "de martes a viernes";
 
-const SALE = new Set([2, 3, 4]); // 0 = domingo
+const SALE = new Set([2, 3, 4, 5]); // 0 = domingo
 const HORA_CORTE = 12;
 const SEMANA: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 // Los festivos que caen en lunes (febrero, marzo y noviembre) no afectan: ese día no hay envíos.
@@ -17,8 +17,8 @@ const FESTIVOS_UNICOS = new Set(["2030-10-01"]); // Toma de posesión presidenci
 
 const DIA_MS = 86_400_000;
 
-/** Jueves Santo: tres días antes del domingo de Pascua (cálculo gregoriano anónimo). */
-function juevesSanto(y: number): string {
+/** Jueves y Viernes Santo: tres y dos días antes del domingo de Pascua (cálculo gregoriano anónimo). */
+function diasSantos(y: number): string[] {
   const a = y % 19;
   const b = Math.floor(y / 100);
   const c = y % 100;
@@ -33,7 +33,7 @@ function juevesSanto(y: number): string {
   const m = Math.floor((a + 11 * h + 22 * l) / 451);
   const n = h + l - 7 * m + 114;
   const pascua = Date.UTC(y, Math.floor(n / 31) - 1, (n % 31) + 1, 12);
-  return new Date(pascua - 3 * DIA_MS).toISOString().slice(0, 10);
+  return [3, 2].map((d) => new Date(pascua - d * DIA_MS).toISOString().slice(0, 10));
 }
 
 function hayEnvio(fecha: Date): boolean {
@@ -42,7 +42,7 @@ function hayEnvio(fecha: Date): boolean {
     SALE.has(fecha.getUTCDay()) &&
     !FESTIVOS_FIJOS.has(iso.slice(5)) &&
     !FESTIVOS_UNICOS.has(iso) &&
-    iso !== juevesSanto(fecha.getUTCFullYear())
+    !diasSantos(fecha.getUTCFullYear()).includes(iso)
   );
 }
 

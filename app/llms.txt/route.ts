@@ -16,7 +16,7 @@ export function GET() {
 ## Qué ofrece
 - Maquillaje original por pieza: labiales, bases, correctores, sombras, rubores, máscaras de pestañas, productos para cejas y skincare.
 - Lotes de maquillaje al mayoreo (de 10 a 500 piezas) para revendedoras.
-- Envío a todo México: en piezas sueltas es GRATIS desde $599 MXN y en compras menores cuesta $129 MXN; en lotes se cotiza por código postal. Los pedidos salen martes, miércoles y jueves.
+- Envío a todo México: en piezas sueltas es GRATIS desde $599 MXN y en compras menores cuesta $129 MXN; en lotes se cotiza por código postal. Los pedidos salen de martes a viernes.
 - Pago por ${FORMAS_PAGO} y otras tiendas; se confirma por WhatsApp.
 
 ## Diferenciadores
@@ -29,7 +29,7 @@ export function GET() {
 - [Tienda — productos por pieza](${SITE_URL}/amarea): catálogo completo de maquillaje original, filtrable por marca, categoría y precio.
 - [Mayoreo — lotes de maquillaje](${SITE_URL}/mayoreo): lotes de 10 a 500 piezas para revendedoras.
 - [Contacto](${SITE_URL}/contacto): WhatsApp, correo y horario de atención (lun–vie 9:00–18:00 h, CDMX).
-- [Cambios y devoluciones](${SITE_URL}/devoluciones): por higiene no hay devoluciones por decisión del cliente; se resuelven productos dañados, defectuosos o equivocados.
+- [Cambios y devoluciones](${SITE_URL}/devoluciones): por higiene no hay devoluciones por decisión del cliente; si llega un producto equivocado, con defecto de fábrica o falta una pieza, se revisa el caso reportándolo en 72 horas con fotos. Los daños causados por la paquetería no se cubren.
 - [Términos y condiciones](${SITE_URL}/terminos).
 
 ## Guías de maquillaje (contenido útil)

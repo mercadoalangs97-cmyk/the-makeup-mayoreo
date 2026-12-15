@@ -10,14 +10,14 @@ import p from "../components/paginas.module.css";
 export const metadata: Metadata = {
   title: "Cambios y devoluciones · The Makeup CDMX",
   description:
-    "Política de cambios y devoluciones. Por higiene los cosméticos no admiten devolución, pero resolvemos productos dañados, defectuosos o equivocados.",
+    "Política de cambios y devoluciones. Por higiene los cosméticos no admiten devolución, pero revisamos tu caso si llega un producto equivocado, con defecto de fábrica o falta una pieza.",
   alternates: { canonical: `${SITE_URL}/devoluciones` },
 };
 
 const CASOS = [
-  { t: "Dañado", d: "Roto o derramado." },
-  { t: "Con defecto de fábrica", d: "El producto viene fallado de origen." },
   { t: "Equivocado", d: "Distinto al que ordenaste." },
+  { t: "Incompleto", d: "Falta una pieza de tu pedido." },
+  { t: "Con defecto de fábrica", d: "El producto viene fallado de origen." },
 ];
 
 export default function Devoluciones() {
@@ -29,7 +29,7 @@ export default function Devoluciones() {
           <div className={p.ancho}>
             <span className={s.mano + " " + s.hola}>claro y sin letras chiquitas</span>
             <h1>Cambios y <em>devoluciones</em></h1>
-            <p className={p.fecha}>Última actualización: julio 2026</p>
+            <p className={p.fecha}>Última actualización: diciembre 2026</p>
           </div>
         </section>
 
@@ -55,7 +55,7 @@ export default function Devoluciones() {
           <div className={p.estrecho + " " + p.franja}>
             <div className={s.titulo}>
               <span className={s.mano}>tu satisfacción nos importa</span>
-              <h2>Sí resolvemos si <em>algo salió mal</em></h2>
+              <h2>Escríbenos si <em>algo salió mal</em></h2>
               <p>Si tu pedido llega:</p>
             </div>
             <div className={p.casos}>
@@ -66,7 +66,11 @@ export default function Devoluciones() {
             <p>
               Escríbenos dentro de las <strong>72 horas</strong> siguientes a recibirlo, con{" "}
               <strong>fotos del producto y del empaque</strong> y tu <strong>número de pedido</strong>.
-              Lo revisamos y te damos una solución: reposición del mismo producto o una alternativa.
+              Revisamos tu caso y te respondemos por el mismo medio.
+            </p>
+            <p>
+              <strong>Daños en el envío:</strong> empacamos todo muy bien para que llegue en buen estado, pero no
+              nos hacemos responsables por daños causados por la paquetería, y esas piezas no se reponen.
             </p>
           </div>
         </section>
@@ -85,7 +89,7 @@ export default function Devoluciones() {
             </div>
             <p className={p.aviso}>
               Los reportes fuera del plazo de 72 horas, o de productos abiertos o usados por decisión de
-              la clienta, no aplican para reposición.
+              la clienta, no aplican para revisión.
             </p>
             <Link href="/terminos" className={p.subrayada}>Ver también nuestros Términos y condiciones →</Link>
           </div>

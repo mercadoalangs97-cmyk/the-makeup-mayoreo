@@ -68,7 +68,7 @@ export async function lotesDePedidos(entrada: string[]): Promise<Record<string, 
   return out;
 }
 
-// Auditoría del bot (3-dic-2026, Cristi): la personalización PAGADA ($250 "Armar con: …") y la contra entrega no
+// Auditoría del bot (3-dic-2026, Cristi): la personalización PAGADA ($12 por pieza del lote, "Armar con: …") y la contra entrega no
 // llegaban al Despacho. Se sacan del pedido y de su cotización: renglón con "Armar con: …" en la descripción,
 // nombre "(con …)" / "(con prioridad a …)", o descuento_motivo "Enfoque pedido: …".
 export type ExtraPedido = { personalizacion: string | null; contraEntrega: string | null };
@@ -77,7 +77,7 @@ type Renglon = { nombre?: string | null; descripcion?: string | null; tipo?: str
 export function personalizacionDe(items: Renglon[] | null | undefined, motivo?: string | null): string | null {
   const out: string[] = [];
   for (const i of items || []) {
-    const d = /Armar con:\s*([^.]+)/i.exec(i.descripcion || "")?.[1];
+    const d = /Armar con:\s*(.+?)(?:\.\s+Incluye\b|\.?\s*$)/i.exec((i.descripcion || "").replace(/\s+/g, " "))?.[1];
     if (d) { out.push(d.trim()); continue; }
     if (i.tipo === "producto") continue;
     const p = /\((?:con\s+)?((?:prioridad|m[aá]s|enfoque|sin|solo|puro|tonos)[^)]*)\)/i.exec(i.nombre || "")?.[1];

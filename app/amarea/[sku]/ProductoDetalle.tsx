@@ -330,10 +330,10 @@ export default function ProductoDetalle({
               onToggle={() => toggle("Envíos y devoluciones")}
             >
               <ul className="pd-list">
-                <li>Envío a toda la República. Hacemos envíos martes, miércoles y jueves; la paquetería entrega en 2–5 días hábiles desde que sale.</li>
+                <li>Envío a toda la República. Hacemos envíos de martes a viernes; la paquetería entrega en 2–5 días hábiles desde que sale.</li>
                 <li>Envío GRATIS en piezas sueltas desde {fmx(ENVIO_AMAREA_GRATIS_DESDE)} MXN. Debajo, {fmx(ENVIO_AMAREA_TARIFA)} fijo.</li>
                 <li>Empaque discreto y seguro. {FACTURA_CORTO}</li>
-                <li>Por higiene no hay cambios ni devoluciones. Si algo llega dañado, defectuoso o equivocado, avísanos por WhatsApp dentro de las 72 horas de recibirlo y lo resolvemos.</li>
+                <li>Por higiene no hay cambios ni devoluciones. Si llega algo equivocado, con defecto de fábrica o falta una pieza, avísanos por WhatsApp dentro de las 72 horas de recibirlo y revisamos tu caso. Los daños causados por la paquetería no se cubren.</li>
               </ul>
             </Seccion>
           </div>

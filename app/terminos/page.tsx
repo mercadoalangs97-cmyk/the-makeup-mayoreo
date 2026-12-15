@@ -75,7 +75,7 @@ export default function Terminos() {
                 <strong>piezas sueltas</strong> (AMARÉA), el envío es{" "}
                 <strong>gratis desde {fmx(ENVIO_AMAREA_GRATIS_DESDE)} MXN</strong> y en compras menores tiene un
                 costo fijo de <strong>{fmx(ENVIO_AMAREA_TARIFA)} MXN</strong>. El envío de los{" "}
-                <strong>lotes de mayoreo</strong> se cotiza por código postal antes de pagar. Hacemos envíos los <strong>martes, miércoles y jueves</strong>,
+                <strong>lotes de mayoreo</strong> se cotiza por código postal antes de pagar. Hacemos envíos de <strong>martes a viernes</strong>,
                 excepto días festivos: los pedidos con pago acreditado antes de las 12:00 h de esos días
                 salen el mismo día, y los demás salen el siguiente día de envío. Una vez que sale tu
                 pedido, los tiempos de entrega son estimados (aprox. 2 a 5 días hábiles según el destino) y
@@ -89,7 +89,9 @@ export default function Terminos() {
               <h2>Cambios y devoluciones</h2>
               <p>
                 Por higiene, los productos de maquillaje no admiten cambios ni devoluciones una vez
-                entregados. Sí resolvemos productos dañados, defectuosos o equivocados. Consulta el detalle
+                entregados. Si recibes un producto equivocado, con defecto de fábrica o te falta una pieza, repórtalo
+                dentro de las 72 horas y revisamos tu caso. Empacamos todo muy bien para que llegue en buen estado,
+                pero no nos hacemos responsables por daños causados por la paquetería. Consulta el detalle
                 en nuestra <Link href="/devoluciones" className={p.liga}>Política de cambios y devoluciones</Link>.
               </p>
             </div>
