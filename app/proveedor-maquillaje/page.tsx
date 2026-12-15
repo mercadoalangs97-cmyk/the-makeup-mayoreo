@@ -1,3 +1,4 @@
+import { ACEPTA_TARJETA, FORMAS_PAGO } from "../lib/cobro";
 import type { Metadata } from "next";
 import Link from "next/link";
 import SiteHeader from "../components/SiteHeader";
@@ -50,8 +51,10 @@ const CRITERIOS = [
     d: "Pedir compras mínimas de miles de pesos a alguien que apenas arranca es la forma más rápida de que se quede con producto parado.",
   },
   {
-    t: "Que puedas pagar de forma protegida",
-    d: "Pagar con tarjeta te deja con quién reclamar. Una transferencia a una cuenta personal, no.",
+    t: "Que sea claro cómo se paga",
+    d: ACEPTA_TARJETA
+      ? "Pide los datos de pago por escrito y guarda tu comprobante. Con nosotros puedes pagar con tarjeta, transferencia o depósito."
+      : "Pide los datos de la cuenta por escrito, confirma el nombre del titular antes de pagar y guarda tu comprobante.",
   },
   {
     t: "Que te dé número de guía",
@@ -87,8 +90,8 @@ export default function ProveedorMaquillaje() {
               ${Math.round(grande.precio / grande.piezas)} a $
               {Math.round(chico.precio / chico.piezas)}
             </b>{" "}
-            según el volumen. Envío por Estafeta a toda la República y pago con
-            tarjeta, transferencia u OXXO.
+            según el volumen. Envío por Estafeta a toda la República y pago por{" "}
+            {FORMAS_PAGO}.
           </p>
           <div className="prov-cta">
             <Link className="btn-primary" href="/mayoreo#precios">

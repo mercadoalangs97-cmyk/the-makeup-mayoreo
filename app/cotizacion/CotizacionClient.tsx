@@ -150,8 +150,8 @@ export default function CotizacionClient({
           <span>🏪 Efectivo en OXXO</span>
         </div>
         <p className="cot-mp">
-          El pago es por transferencia o depósito en OXXO. Nosotros nunca vemos los datos
-          de tu tarjeta y tu compra queda protegida por la plataforma.
+          El pago es por transferencia o depósito en OXXO. Pagas directo a nuestra
+          cuenta y te confirmamos por WhatsApp.
         </p>
 
         <div className="cot-conf">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ACEPTA_TARJETA, FACTURA_CORTO, FORMAS_PAGO, FORMAS_PAGO_CORTO, mayus } from "../lib/cobro";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -50,7 +51,7 @@ const TABLA_PRECIOS = (() => {
 const PREGUNTAS = [
   {
     q: "¿Dónde comprar maquillaje original por mayoreo en México?",
-    a: "Con un proveedor que te diga qué marcas maneja y de dónde vienen. Nosotros importamos directo e.l.f Cosmetics, NYX Professional Makeup, Maybelline New York, L'Oréal Paris y Pixi, y vendemos en lotes surtidos desde 10 piezas con envío por Estafeta a toda la República. Todo se paga por transferencia o depósito en OXXO, o se coordina por WhatsApp.",
+    a: `Con un proveedor que te diga qué marcas maneja y de dónde vienen. Nosotros importamos directo e.l.f Cosmetics, NYX Professional Makeup, Maybelline New York, L'Oréal Paris y Pixi, y vendemos en lotes surtidos desde 10 piezas con envío por Estafeta a toda la República. Todo se paga por ${FORMAS_PAGO}, o se coordina por WhatsApp.`,
   },
   {
     q: "¿Cuánto cuesta un lote de maquillaje para revender?",
@@ -85,9 +86,9 @@ const GARANTIAS = [
       "A toda la República por Estafeta, con rastreo y empaque protegido.",
   },
   {
-    titulo: "Pago por transferencia u OXXO",
+    titulo: ACEPTA_TARJETA ? "Pago con tarjeta, SPEI u OXXO" : "Pago por transferencia u OXXO",
     texto:
-      "Transferencia SPEI o depósito en efectivo en OXXO, directo a nuestra cuenta. Te confirmamos por WhatsApp.",
+      `${mayus(FORMAS_PAGO)}. Te confirmamos por WhatsApp.`,
   },
 ];
 
@@ -284,7 +285,7 @@ export default function Home({
           <div className="trust-item">
             <div className="trust-txt">
               <b>Pago seguro</b>
-              <span>Transferencia y OXXO</span>
+              <span>{mayus(FORMAS_PAGO_CORTO)}</span>
             </div>
           </div>
           <div className="trust-item">
@@ -669,7 +670,7 @@ export default function Home({
             <div className="step-num serif">2</div>
             <div className="step-title serif">Paga seguro</div>
             <div className="step-desc">
-              Transferencia SPEI o depósito en OXXO. O cierra directo por WhatsApp
+              {mayus(FORMAS_PAGO)}. O cierra directo por WhatsApp
               si prefieres.
             </div>
           </div>
@@ -685,8 +686,8 @@ export default function Home({
             <div className="step-num serif">4</div>
             <div className="step-title serif">Recibe y revende</div>
             <div className="step-desc">
-              Envío a toda la República. 48 h en CDMX. Empaque discreto. No
-              emitimos factura.
+              Envío a toda la República. 48 h en CDMX. Empaque discreto.{" "}
+              {FACTURA_CORTO}
             </div>
           </div>
         </div>

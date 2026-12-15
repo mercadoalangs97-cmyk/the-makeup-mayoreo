@@ -1,8 +1,9 @@
+import { ACEPTA_TARJETA } from "../lib/cobro";
 import Encabezado, { type Seccion } from "./Encabezado";
 import s from "./marca.module.css";
 
 const BENEFICIOS = [
-  "Paga por SPEI o depósito en OXXO",
+  ACEPTA_TARJETA ? "Paga con tarjeta, SPEI u OXXO" : "Paga por SPEI o depósito en OXXO",
   "Envíos a toda la República",
   "Marcas originales y selladas",
 ];

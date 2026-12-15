@@ -1,5 +1,6 @@
+import { FACTURA_RESPUESTA, FORMAS_PAGO, mayus } from "../lib/cobro";
 import Link from "next/link";
-import { ENVIO_AMAREA_GRATIS_DESDE, ENVIO_AMAREA_TARIFA, LOTES, WPP, fmx } from "../lib/lotes";
+import { ENVIO_AMAREA_GRATIS_DESDE, ENVIO_AMAREA_TARIFA, LOTES, fmx } from "../lib/lotes";
 import { imgOpt } from "../lib/img";
 import { nombreDisplay, nombreCorto } from "../lib/productos";
 import type { Favorito } from "../lib/favoritos";
@@ -7,6 +8,7 @@ import type { OpinionPublica } from "../lib/opiniones";
 import WppLink from "../components/WppLink";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
+import { Cierre, Onda, wa } from "../components/Secciones";
 import BotonAgregar from "./BotonAgregar";
 import s from "../components/marca.module.css";
 
@@ -14,13 +16,11 @@ import s from "../components/marca.module.css";
 // Todo lo que se afirma aquí es real: precios de LOTES, reseñas publicadas desde
 // el panel, fotos de lotes armados. Lo que no haya, no se pinta.
 
-const wa = (msg: string) => `https://wa.me/${WPP}?text=${encodeURIComponent(msg)}`;
-
 const LETRERO = ["Original", "Sellado", "Importado de EE. UU.", "Envíos a todo México", "Por pieza", "Al mayoreo"];
 
 const PASOS = [
   { t: "Elige", d: "Escoge tus piezas o el tamaño de lote que más te convenga." },
-  { t: "Paga", d: "Transferencia SPEI o depósito en OXXO. Si estás en CDMX o Estado de México, tu lote también puede ser contra entrega, con 10 % de anticipo." },
+  { t: "Paga", d: `${mayus(FORMAS_PAGO)}. Si estás en CDMX o Estado de México, tu lote también puede ser contra entrega, con 10 % de anticipo.` },
   { t: "Recibe", d: "Enviamos a toda la República con número de rastreo, o recoge tu lote en uno de nuestros 2 puntos de entrega." },
 ];
 
@@ -49,21 +49,13 @@ const PREGUNTAS = [
   },
   {
     q: "¿Cómo puedo pagar?",
-    a: "Por transferencia SPEI o con depósito en efectivo en OXXO. Nos mandas tu comprobante por WhatsApp y te confirmamos. En CDMX y Estado de México, los lotes también se pueden pagar contra entrega en nuestros puntos, con 10 % de anticipo.",
+    a: `Por ${FORMAS_PAGO}. Si transfieres o depositas, nos mandas tu comprobante por WhatsApp y te confirmamos. En CDMX y Estado de México, los lotes también se pueden pagar contra entrega en nuestros puntos, con 10 % de anticipo.`,
   },
   {
     q: "¿Dan factura?",
-    a: "No manejamos factura. Tu comprobante es la confirmación de tu pago y tu guía de envío.",
+    a: FACTURA_RESPUESTA,
   },
 ];
-
-const Onda = ({ de, a }: { de: string; a: string }) => (
-  <div style={{ background: de, lineHeight: 0 }} aria-hidden="true">
-    <svg viewBox="0 0 1440 48" preserveAspectRatio="none" className={s.onda}>
-      <path d="M0 24 C 90 0 180 0 270 24 S 450 48 540 24 S 720 0 810 24 S 990 48 1080 24 S 1260 0 1350 24 S 1440 36 1440 24 V48 H0 Z" fill={a} />
-    </svg>
-  </div>
-);
 
 export default function Inicio({
   favoritos,
@@ -194,7 +186,7 @@ export default function Inicio({
             </div>
             <div className={s.pieLotes}>
               <p>
-                El envío se cotiza según tu código postal. Paga por transferencia o depósito en OXXO;
+                El envío se cotiza según tu código postal. Paga por {FORMAS_PAGO};
                 en CDMX y Estado de México también hay contra entrega.
               </p>
               <WppLink href={wa("¡Hola! Me interesa un lote de maquillaje")} fuente="whatsapp_inicio_lotes" className={s.btnAzul}>
@@ -297,13 +289,7 @@ export default function Inicio({
           </div>
         </section>
 
-        <section className={s.cierre}>
-          <span className={s.mano + " " + s.hola}>escríbenos</span>
-          <h2>¿Lista para <em>tu lote?</em></h2>
-          <WppLink href={wa("¡Hola! Quiero pedir un lote de maquillaje")} fuente="whatsapp_inicio_cierre" className={s.btnVino}>
-            Pide el tuyo por WhatsApp
-          </WppLink>
-        </section>
+        <Cierre mano="escríbenos" fuente="whatsapp_inicio_cierre" />
       </main>
 
       <SiteFooter />

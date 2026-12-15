@@ -1,3 +1,4 @@
+import { ACEPTA_TARJETA } from "../lib/cobro";
 import Link from "next/link";
 import { WPP } from "../lib/lotes";
 import { NEGOCIO, NEGOCIO_DIR } from "../lib/site";
@@ -47,7 +48,7 @@ export default function SiteFooter() {
         </div>
         <div className={s.pagos}>
           <span>Formas de pago</span>
-          <i>SPEI</i><i>Depósito en OXXO</i><i>Contra entrega (CDMX y Edomex, lotes)</i>
+          {ACEPTA_TARJETA && <i>Tarjeta</i>}<i>SPEI</i><i>Depósito en OXXO</i><i>Contra entrega (CDMX y Edomex, lotes)</i>
           <small>© 2026 The Makeup CDMX</small>
         </div>
       </footer>

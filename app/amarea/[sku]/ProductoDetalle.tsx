@@ -1,5 +1,6 @@
 "use client";
 
+import { FACTURA_CORTO, FORMAS_PAGO_CORTO } from "../../lib/cobro";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fmx, ENVIO_AMAREA_GRATIS_DESDE, ENVIO_AMAREA_TARIFA } from "../../lib/lotes";
@@ -303,7 +304,7 @@ export default function ProductoDetalle({
           {/* Sellos de confianza */}
           <div className="pd-trust">
             <span>Original y sellado</span>
-            <span>Pago por SPEI u OXXO</span>
+            <span>Pago: {FORMAS_PAGO_CORTO}</span>
             <span>Envío a todo México</span>
           </div>
 
@@ -330,8 +331,8 @@ export default function ProductoDetalle({
             >
               <ul className="pd-list">
                 <li>Envío a toda la República. Hacemos envíos martes, miércoles y jueves; la paquetería entrega en 2–5 días hábiles desde que sale.</li>
-                <li>Envío GRATIS en compras desde {fmx(ENVIO_AMAREA_GRATIS_DESDE)} MXN. Debajo, {fmx(ENVIO_AMAREA_TARIFA)} fijo.</li>
-                <li>Empaque discreto y seguro. No emitimos factura.</li>
+                <li>Envío GRATIS en piezas sueltas desde {fmx(ENVIO_AMAREA_GRATIS_DESDE)} MXN. Debajo, {fmx(ENVIO_AMAREA_TARIFA)} fijo.</li>
+                <li>Empaque discreto y seguro. {FACTURA_CORTO}</li>
                 <li>Cambios y aclaraciones por WhatsApp dentro de los primeros 7 días.</li>
               </ul>
             </Seccion>

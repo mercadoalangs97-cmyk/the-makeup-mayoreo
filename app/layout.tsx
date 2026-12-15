@@ -1,3 +1,4 @@
+import { FORMAS_PAGO, mayus } from "./lib/cobro";
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Caveat, Cormorant_Garamond, Jost } from "next/font/google";
@@ -182,7 +183,7 @@ fbq('init', '${META_PIXEL_ID}');fbq('track', 'PageView');`}
               },
               areaServed: "MX",
               currenciesAccepted: "MXN",
-              paymentAccepted: "Transferencia SPEI, depósito en efectivo en OXXO",
+              paymentAccepted: mayus(FORMAS_PAGO),
             }),
           }}
         />
