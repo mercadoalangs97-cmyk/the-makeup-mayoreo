@@ -283,6 +283,8 @@ export default function PanelBot() {
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState(""); const [pass, setPass] = useState(""); const [errLogin, setErrLogin] = useState("");
   const [tab, setTab] = useState<"embudo" | "chats" | "clientas" | "lotes" | "cots" | "ajustes">("embudo");
+  // Celular (17-dic-2026): hoja de "Más" de la barra de abajo.
+  const [masMovil, setMasMovil] = useState(false);
   const [config, setConfig] = useState<Config | null>(null);
   const [filtroEtiqueta, setFiltroEtiqueta] = useState("");
   // Hilo: mensaje sugerido para reactivar y selector de plantillas (ventana cerrada).
@@ -1404,6 +1406,39 @@ export default function PanelBot() {
         </section>
       )}
       {tab === "ajustes" && (config ? <Ajustes config={config} accion={accion} recargar={cargarConfig} ocupado={ocupado} /> : <p className="pb-vacio">Cargando ajustes…</p>)}
+
+      {/* Celular (17-dic-2026, Alan: "llevar los paneles desde el celular es un relajo"): barra fija abajo con las
+          4 de diario + "Más". En la PC no se ve (@media en estilos): allá siguen las pestañas de arriba. */}
+      <nav className="pb-abajo" aria-label="Secciones del panel">
+        {([
+          ["chats", "💬", "Chats", nSinLeer || 0, () => setTab("chats")],
+          ["embudo", "📊", "Embudo", kpis ? kpis.sin_atender + kpis.por_confirmar : 0, () => setTab("embudo")],
+          ["cots", "🧾", "Cotizaciones", 0, () => { setTab("cots"); cargarCots(); }],
+          ["clientas", "👩", "Clientes", 0, () => { setTab("clientas"); cargarClientas(); }],
+        ] as const).map(([id, ico, txt, n, ir]) => (
+          <button key={id} type="button" className={"pb-abajo-tab" + (tab === id ? " on" : "")} onClick={() => { setMasMovil(false); ir(); }}>
+            <span className="ico" aria-hidden>{ico}</span><span className="txt">{txt}</span>{n ? <span className="pb-badge">{n}</span> : null}
+          </button>
+        ))}
+        <button type="button" className={"pb-abajo-tab" + (masMovil || tab === "lotes" || tab === "ajustes" ? " on" : "")} onClick={() => setMasMovil((v) => !v)} aria-expanded={masMovil}>
+          <span className="ico" aria-hidden>☰</span><span className="txt">Más</span>
+        </button>
+      </nav>
+      {masMovil && (
+        <div className="pb-hoja-fondo" onClick={() => setMasMovil(false)}>
+          <div className="pb-hoja" role="dialog" aria-label="Más secciones" onClick={(e) => e.stopPropagation()}>
+            <div className="asa" aria-hidden />
+            <div className="rejilla">
+              <button type="button" className={tab === "lotes" ? "on" : ""} onClick={() => { setMasMovil(false); setTab("lotes"); cargarLotes(); }}><span className="ico" aria-hidden>🎁</span>Lotes</button>
+              <button type="button" className={tab === "ajustes" ? "on" : ""} onClick={() => { setMasMovil(false); setTab("ajustes"); cargarConfig(); }}><span className="ico" aria-hidden>⚙️</span>Ajustes</button>
+              <button type="button" onClick={() => { setMasMovil(false); setOpinion({}); }}><span className="ico" aria-hidden>⭐</span>Link de opinión</button>
+              {!avisosOn && <button type="button" onClick={() => { setMasMovil(false); activarAvisos(); }}><span className="ico" aria-hidden>🔈</span>Activar avisos</button>}
+              <button type="button" onClick={() => { borrarCache(); sb?.auth.signOut(); }}><span className="ico" aria-hidden>🚪</span>Salir</button>
+            </div>
+            <p className="modo">El bot está en modo <b>{modo}</b>. Se cambia en el menú ⋯ de arriba.</p>
+          </div>
+        </div>
+      )}
       <style jsx global>{estilos}</style>
     </main>
   );
@@ -1722,4 +1757,99 @@ const estilos = `
     .pb-ajustes { grid-template-columns: 1fr; padding: 10px; }
     .pb-lista-aj > div { flex-wrap: wrap; } .pb-caja-aj input.corto { max-width: none; flex: 1; }
   }
+  /* ═══ Panel en el celular (17-dic-2026) ═══ Alan: "no se ven bien las conversaciones, ni las fichas, los textos se
+     estorban". Barra abajo al alcance del pulgar, chat abierto a pantalla completa (como WhatsApp) con el buscador
+     de la lista siempre a la vista, filtros en una tira, tablas que se deslizan con la 1a columna fija,
+     16 px en lo que se escribe y botones de al menos 38 px. Todo dentro de @media: en la PC no cambia nada. */
+  .pb-abajo, .pb-hoja-fondo { display: none; }
+  @media (max-width: 760px) {
+    .pb { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+    .pb-top { padding: calc(6px + env(safe-area-inset-top)) 10px 6px; }
+    .pb-top > strong { display: inline; font-size: 16px; white-space: nowrap; }
+    .pb-top nav { display: none; }
+    .pb button { min-height: 38px; }
+    .pb .chip, .pb .etq, .pb-conv, .pb-card, .pb-msg .meta .borrar { min-height: 0; }
+    .pb .chip { min-height: 34px; }
+    .pb select, .pb .pb-sel-etq, .pb-filtros-embudo select, .b2-prog input, .b2-prog select, .b2-prog textarea, .pb-plantilla select { font-size: 16px !important; min-height: 40px; }
+
+    /* Barra de abajo */
+    .pb-abajo {
+      display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+      background: rgba(255,255,255,.97); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border-top: 1px solid #f2e0d8; padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    }
+    .pb .pb-abajo-tab {
+      position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      min-height: 54px; border: 0; background: none; border-radius: 12px; padding: 4px 0; color: #8a7068; -webkit-tap-highlight-color: transparent;
+    }
+    .pb-abajo-tab .ico { font-size: 21px; line-height: 1; filter: grayscale(1); opacity: .7; }
+    .pb-abajo-tab .txt { font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .pb .pb-abajo-tab.on { background: none; color: #9e5550; }
+    .pb-abajo-tab.on .ico { filter: none; opacity: 1; } .pb-abajo-tab.on .txt { font-weight: 800; }
+    .pb-abajo-tab .pb-badge { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; }
+    .pb-hoja-fondo { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(44,36,32,.45); animation: pb-aparece .15s ease-out; }
+    .pb-hoja { position: absolute; left: 0; right: 0; bottom: 0; max-height: 80dvh; overflow: auto; background: #fff; border-radius: 20px 20px 0 0; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)); animation: pb-sube .2s ease-out; }
+    .pb-hoja .asa { width: 42px; height: 5px; border-radius: 9px; background: #e3cfc7; margin: 2px auto 12px; }
+    .pb-hoja .rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .pb .pb-hoja .rejilla button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; border-radius: 14px; border: 1px solid #f2e0d8; background: #faf6f0; color: #2c2420; font-size: 13px; font-weight: 600; }
+    .pb .pb-hoja .rejilla button.on { border-color: #c9807a; background: #fdf3f0; color: #9e5550; }
+    .pb-hoja .rejilla .ico { font-size: 26px; line-height: 1; }
+    .pb-hoja .modo { margin: 12px 2px 0; font-size: 13px; color: #8a7068; }
+
+    /* Chats: la lista llena la pantalla entre la barra de arriba y la de abajo; el buscador no se va al deslizar. */
+    .pb-chats { height: calc(100dvh - 52px - 66px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+    /* En columna flexible: en rejilla con alto fijo los renglones se encogían y las tarjetas se encimaban. */
+    .pb-lista { padding: 0 8px 8px; gap: 8px; display: flex; flex-direction: column; } .pb-lista > * { flex: none; }
+    .pb-lista > input:first-child { position: sticky; top: 0; z-index: 2; margin-top: 0; border-radius: 12px; box-shadow: 0 6px 8px -6px #0002; border-top: 8px solid #fff; background-clip: padding-box; }
+    .pb-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -8px; padding: 0 8px 2px; }
+    .pb-filtros::-webkit-scrollbar { display: none; }
+    .pb-filtros .chip { flex: none; white-space: nowrap; font-size: 13px; padding: 4px 12px; }
+    .pb-conv { padding: 10px 12px; border-radius: 12px; }
+    .pb-conv .l1 { font-size: 15px; } .pb-conv .l1 b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .pb-conv .l2 { gap: 5px; } .pb-conv .etq { font-size: 11.5px; padding: 2px 8px; }
+    /* Conversación abierta: a pantalla completa, tapa la barra de abajo (como WhatsApp). */
+    .pb-chats.con-hilo .pb-hilo { position: fixed; inset: 0; z-index: 30; background: #faf6f0; height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    .pb-hilo-top { position: relative; flex-wrap: wrap; align-items: flex-start; }
+    .pb-hilo-top > div:not(.acciones) { flex: 1 1 0; min-width: 0; } /* la flecha y el nombre en el mismo renglón */
+    .pb-hilo-top > div:not(.acciones) > b { font-size: 16px; }
+    .pb-hilo-top .sub { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .pb .pb-hilo-top .volver { min-width: 40px; min-height: 40px; padding: 0; font-size: 20px; border: 0; }
+    .pb-hilo-top .acciones { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .pb-hilo-top .acciones > * { flex: none; }
+    .pb-hilo-top .acciones button, .pb-mas summary { min-height: 36px; font-size: 13px !important; padding: 6px 10px !important; }
+    .pb-mas > div, .pb-menu > div { position: fixed; top: auto; left: 8px; right: 8px; min-width: 0; }
+    .pb-msgs { padding: 10px; }
+    .pb-escribir { padding: 8px 10px; }
+    .pb-escribir textarea { font-size: 16px; }
+    .pb-lado { z-index: 35; width: 100%; }
+    .pb-msg .foto { max-width: 100%; }
+
+    /* Embudo: KPIs en dos columnas y las columnas como carrusel. */
+    .pb-embudo, .pb-clientes { padding: 10px; }
+    .pb-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .pb-kpis > div { min-width: 0; padding: 8px 10px; } .pb-kpis b { font-size: 18px; } .pb-kpis span { font-size: 11px; line-height: 1.25; }
+    .pb-filtros-embudo { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -10px 10px; padding: 0 10px 2px; display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: max-content; }
+    .pb-filtros-embudo::-webkit-scrollbar { display: none; }
+    .pb-filtros-embudo > * { grid-row: 2; white-space: nowrap; }
+    .pb-filtros-embudo > input:first-child { grid-row: 1; grid-column: 1 / span 12; position: sticky; left: 0; width: calc(100vw - 20px); max-width: none !important; }
+    .pb-columnas { grid-auto-columns: 84vw; scroll-snap-type: x mandatory; } .pb-col { scroll-snap-align: start; max-height: none; }
+
+    /* Tablas (cotizaciones y clientes): se deslizan a lo ancho; la 1a columna se queda fija. */
+    .pb-cots { padding: 10px; }
+    .pb-cots table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid #f2e0d8; border-radius: 12px; }
+    .pb-cots th, .pb-cots td { white-space: nowrap; padding: 10px; }
+    .pb-cots tr:not(.ficha) > td:first-child, .pb-cots th:first-child { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #f2e0d8; }
+    .pb-cots tr.pagada > td:first-child { background: #f0fbf3; }
+    .pb-cots tr.ficha > td { white-space: normal; }
+    /* La ficha abierta ocupa lo que se ve de la pantalla (no lo ancho de la tabla) y no se va al deslizar. */
+    .pb-ficha-cli { flex-direction: column; gap: 10px; position: sticky; left: 10px; width: calc(100vw - 64px); } .pb-ficha-cli .acc { flex-wrap: wrap; }
+
+    /* Lotes: una tarjeta por renglón */
+    .pb-lotes { grid-template-columns: 1fr; padding: 10px; gap: 10px; }
+    .pb-lote { grid-template-columns: 96px 1fr; } .pb-lote img { width: 96px; }
+    .pb-lote .btns button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+    .pb-nuevo .foto { width: 100%; height: 180px; }
+  }
+  @keyframes pb-aparece { from { opacity: 0; } }
+  @keyframes pb-sube { from { transform: translateY(40px); opacity: .4; } }
 `;
