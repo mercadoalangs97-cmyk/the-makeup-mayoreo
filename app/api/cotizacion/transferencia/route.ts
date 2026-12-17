@@ -64,6 +64,9 @@ export async function POST(req: Request) {
       yaEnviado?: boolean;
     };
     sinCorreo?: boolean;
+    /** El dinero ya llegó: el pedido se registra aunque falte la dirección.
+     *  Lo que falte queda en envio.faltan_datos y la guía no sale sin eso. */
+    permitirIncompleto?: boolean;
     botSecret?: string;
   };
   try {
@@ -133,7 +136,7 @@ export async function POST(req: Request) {
   if (!env.calle) faltan.push("calle");
   if (!env.numero) faltan.push("numero");
   if (!env.colonia) faltan.push("colonia");
-  if (faltan.length) {
+  if (faltan.length && !body.permitirIncompleto) {
     return json({ error: "Faltan datos de envío.", faltan }, 400);
   }
 
@@ -159,6 +162,7 @@ export async function POST(req: Request) {
     cotizacion: id,
     metodo_pago: "transferencia",
     referencia_pago: txt(body.referencia).slice(0, 60) || null,
+    ...(faltan.length ? { faltan_datos: faltan } : {}),
     ...(origen ? { origen_visita: origen } : {}),
   };
 
@@ -304,5 +308,6 @@ export async function POST(req: Request) {
     reusada: Boolean(reusable),
     hayGuia,
     yaEnviada,
+    ...(faltan.length ? { faltan } : {}),
   });
 }

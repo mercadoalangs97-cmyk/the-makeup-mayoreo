@@ -302,7 +302,12 @@ export async function GET(req: Request) {
       const cotizacion = conv?.cotizacion_id ? sitioPorId.get(String(conv.cotizacion_id)) || null : null;
       const cotizaciones = (cbs || []).map((c) => ({ ...c, sitio: sitioPorId.get(c.id) || null }));
       // La clave de la ficha: el teléfono si lo hay (así la encuentra el bot), si no el canal.
-      const ficha = (fichas || []).find((f) => f.clave === t) || (fichas || [])[0] || null;
+      // Si hay dos (teléfono y canal) se juntan: manda la más reciente y la otra rellena lo vacío. Antes se leía solo
+      // la del teléfono, aunque estuviera vacía y la dirección estuviera en la otra (17-dic-2026, cotización H6F9CE).
+      const orden = [...(fichas || [])].sort((a, b) => String(b.actualizada || "").localeCompare(String(a.actualizada || "")));
+      const ficha = orden.length
+        ? Object.fromEntries(Object.entries(orden[0]).map(([k, v]) => [k, v || (orden[1] as Record<string, unknown> | undefined)?.[k] || null]))
+        : null;
       return j({ mensajes: (msgs || []).reverse(), conversacion: conv, cotizacion, lote, clienta: ficha, claveFicha: t.length === 10 ? t : canal, cotizaciones, programados, compras: cp ? { n: cp.n, total: cp.total, ultima: cp.ultima, detalle: cp.detalle.slice(0, 10) } : null });
     }
     if (q === "clientes") {

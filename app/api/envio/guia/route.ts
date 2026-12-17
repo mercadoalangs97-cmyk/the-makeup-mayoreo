@@ -1,3 +1,4 @@
+import { completarEnvio } from "../../../lib/completarEnvio";
 import { NextResponse } from "next/server";
 import { createAdminSupabase, createServerSupabase } from "../../../lib/supabase";
 import {
@@ -135,7 +136,8 @@ export async function POST(req: Request) {
     .from("ordenes_web").select("*").eq("id", body.ordenId).single();
   if (error || !orden) return json({ error: "Pedido no encontrado" }, 404);
 
-  const env = (orden.envio || {}) as Record<string, string>;
+  const env = (await completarEnvio(supabase, orden)) as Record<string, string>;
+  orden.envio = env;
   const destino = {
     cp: env.cp || "", estado: env.estado || "",
     ciudad: env.ciudad || "", colonia: env.colonia || "",
@@ -185,6 +187,11 @@ export async function POST(req: Request) {
   if (body.accion === "crear") {
     if (orden.guia_url) {
       return json({ error: "Este pedido ya tiene guía.", label_url: orden.guia_url }, 409);
+    }
+    // Un pago se puede registrar sin dirección completa; la guía (que cobra saldo) no.
+    const faltaDir = [!env.calle && "calle", !env.colonia && "colonia", !(orden.wpp || env.telefono) && "teléfono"].filter(Boolean);
+    if (faltaDir.length) {
+      return json({ error: `Falta la dirección de la clienta (${faltaDir.join(", ")}). Llénala en la Ficha del chat y vuelve a generar la guía.` }, 400);
     }
     const todas = await cotizarEnvioReal(destino, parcels);
     const rates = filtrarPaqueterias(todas);
