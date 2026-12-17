@@ -114,9 +114,9 @@ export async function crearCobro(p: {
     payment_method_options: {
       card: {
         request_three_d_secure: "any",
-        // Meses sin intereses (México): Stripe los ofrece si la tarjeta y el
-        // monto califican.
-        installments: { enabled: true },
+        // Meses sin intereses APAGADOS (17-dic-2026): Stripe cobra una comisión
+        // extra por cada plan y eso no lo ha decidido Alan. Para prender: true.
+        installments: { enabled: false },
       },
       oxxo: { expires_after_days: 3 },
     },

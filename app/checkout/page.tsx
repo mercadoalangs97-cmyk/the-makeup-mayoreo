@@ -9,6 +9,7 @@ import { useCart } from "../lib/cart";
 import { fmx, ENVIO_AMAREA_GRATIS_DESDE, calcularEnvio, modoEnvio } from "../lib/lotes";
 import { gaBeginCheckout } from "../lib/analytics";
 import AvisoSalida from "../components/AvisoSalida";
+import { ACEPTA_TARJETA } from "../lib/cobro";
 
 type OpcionEnvio = {
   proveedor: string;
@@ -460,8 +461,14 @@ export default function CheckoutPage() {
                     ? "Cotiza y elige tu envío"
                     : `Continuar · ${fmx(totalPagar)}`}
                 </button>
-                <p className="co-aviso-pasarela">💳 Estamos activando nuestra nueva pasarela de pago con tarjeta (lista en unos días). Mientras tanto puedes pagar por transferencia o depósito en OXXO.</p>
-                <p className="co-nota">Al continuar te damos los datos para pagar por transferencia o depósito en OXXO, y nos mandas tu comprobante por WhatsApp.</p>
+                {ACEPTA_TARJETA ? (
+                  <p className="co-nota">Al continuar eliges cómo pagar: con tarjeta, por transferencia o con depósito en OXXO.</p>
+                ) : (
+                  <>
+                    <p className="co-aviso-pasarela">💳 Estamos activando nuestra nueva pasarela de pago con tarjeta (lista en unos días). Mientras tanto puedes pagar por transferencia o depósito en OXXO.</p>
+                    <p className="co-nota">Al continuar te damos los datos para pagar por transferencia o depósito en OXXO, y nos mandas tu comprobante por WhatsApp.</p>
+                  </>
+                )}
               </form>
 
               {/* RESUMEN */}

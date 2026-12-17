@@ -8,6 +8,7 @@ import { gaLead } from "../../lib/analytics";
 import { NEGOCIO } from "../../lib/site";
 import { DATOS_BANCARIOS, clabeLegible, codigoDepositoLegible } from "../../lib/pago";
 import AvisoSalida from "../../components/AvisoSalida";
+import { ACEPTA_TARJETA } from "../../lib/cobro";
 
 export type CotData = {
   id: string;
@@ -55,6 +56,7 @@ export type CotData = {
 
 export default function CotizacionPago({ c }: { c: CotData }) {
   const [err, setErr] = useState("");
+  const [yendo, setYendo] = useState(false);
   // El link se manda por WhatsApp, asi que muchas clientas lo abren DENTRO de
   // WhatsApp. Ese navegador embebido tumba el checkout de Mercado Pago a la
   // mitad ("me saco"), y es la causa mas probable de que 2 de cada 3 intentos
@@ -104,6 +106,37 @@ export default function CotizacionPago({ c }: { c: CotData }) {
     } catch {}
   }, []);
   const [datos, setDatos] = useState(c.yaTiene);
+  // (17-dic-2026) Tarjeta con Stripe (página de pago de Stripe; nunca vemos la tarjeta). Contra entrega no se cobra así.
+  const conTarjeta = ACEPTA_TARJETA && !/^contra entrega/i.test(c.envioPaqueteria || "");
+  async function pagarTarjeta() {
+    if (yendo) return;
+    setYendo(true);
+    setErr("");
+    gaLead("cotizacion_pagar_" + c.id);
+    try {
+      const res = await fetch("/api/cotizacion/pagar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: c.id, datos }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.init_point) {
+        setErr(data.error || "No se pudo abrir el pago con tarjeta. Intenta de nuevo o paga por transferencia.");
+        setYendo(false);
+        return;
+      }
+      try {
+        sessionStorage.setItem(
+          "amarea_ga_purchase",
+          JSON.stringify({ id: data.orden_id || "", value: c.total, items: [{ item_id: "lote", item_name: c.loteNombre, price: c.subtotal, quantity: c.qty }] })
+        );
+      } catch {}
+      window.location.href = data.init_point;
+    } catch {
+      setErr("Error de conexión. Revisa tu internet e intenta de nuevo.");
+      setYendo(false);
+    }
+  }
   // Si la cotización se armó solo con el C.P., aquí completa lo que falta.
   const faltaDireccion =
     !c.yaTiene.calle ||
@@ -530,11 +563,22 @@ export default function CotizacionPago({ c }: { c: CotData }) {
                   </span>
                 </div>
               ))}
+            {conTarjeta && (
+              <button className="cot-btn" onClick={pagarTarjeta} disabled={yendo}>
+                {yendo
+                  ? "Abriendo el pago…"
+                  : c.apartado > 0
+                  ? `💳 Pagar el resto ${fmx(saldo)} con tarjeta →`
+                  : `💳 Pagar ${fmx(c.total)} con tarjeta →`}
+              </button>
+            )}
             <button
-              className="cot-btn"
+              className={conTarjeta ? "cot-spei-abrir" : "cot-btn"}
               onClick={() => { setModoSpei("total"); setAviso(false); setVerSpei(true); setTimeout(() => document.getElementById("cot-datos-pago")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
             >
-              {c.apartado > 0
+              {conTarjeta
+                ? "🏦 Prefiero transferencia o depósito en OXXO"
+                : c.apartado > 0
                 ? `Pagar el resto ${fmx(saldo)} por transferencia u OXXO →`
                 : `Pagar ${fmx(c.total)} por transferencia u OXXO →`}
             </button>
@@ -682,16 +726,20 @@ export default function CotizacionPago({ c }: { c: CotData }) {
         )}
 
         <div className="cot-pagos">
+          {ACEPTA_TARJETA && <span>💳 Tarjeta de crédito o débito</span>}
           <span>🏦 Transferencia SPEI</span>
           <span>🏪 Depósito en OXXO y tiendas</span>
         </div>
         <p className="cot-mp">
-          Pagas directo a nuestra cuenta. En cuanto vemos tu pago te
-          confirmamos por WhatsApp y preparamos tu envío.
+          {ACEPTA_TARJETA
+            ? "El pago con tarjeta lo procesa Stripe: nosotros nunca vemos los datos de tu tarjeta. Por transferencia o depósito pagas directo a nuestra cuenta."
+            : "Pagas directo a nuestra cuenta. En cuanto vemos tu pago te confirmamos por WhatsApp y preparamos tu envío."}
         </p>
-        <p className="co-aviso-pasarela" style={{ marginTop: 10 }}>
-          💳 Estamos activando nuestra nueva pasarela de pago con tarjeta (lista en unos días). Mientras tanto puedes pagar por transferencia o depósito en OXXO.
-        </p>
+        {!ACEPTA_TARJETA && (
+          <p className="co-aviso-pasarela" style={{ marginTop: 10 }}>
+            💳 Estamos activando nuestra nueva pasarela de pago con tarjeta (lista en unos días). Mientras tanto puedes pagar por transferencia o depósito en OXXO.
+          </p>
+        )}
 
         <div className="cot-conf">
           <div className="cot-conf-links">

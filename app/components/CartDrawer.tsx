@@ -3,6 +3,7 @@
 import { useCart } from "../lib/cart";
 import { fmx, ENVIO_AMAREA_GRATIS_DESDE, ENVIO_AMAREA_TARIFA, modoEnvio } from "../lib/lotes";
 import { imgOpt } from "../lib/img";
+import { ACEPTA_TARJETA } from "../lib/cobro";
 
 export default function CartDrawer() {
   const {
@@ -159,9 +160,11 @@ export default function CartDrawer() {
             <button className="btn-mp" onClick={checkoutMP}>
               Continuar al pago
             </button>
-            <p className="co-aviso-pasarela" style={{ margin: "8px 0 0" }}>
-              💳 Pago con tarjeta: lo estamos activando (unos días). Hoy puedes pagar por transferencia o en OXXO.
-            </p>
+            {!ACEPTA_TARJETA && (
+              <p className="co-aviso-pasarela" style={{ margin: "8px 0 0" }}>
+                💳 Pago con tarjeta: lo estamos activando (unos días). Hoy puedes pagar por transferencia o en OXXO.
+              </p>
+            )}
             {/* WhatsApp solo si el carrito incluye al menos un lote */}
             {hayLote && (
               <button className="btn-wpp-checkout" onClick={checkoutWPP}>

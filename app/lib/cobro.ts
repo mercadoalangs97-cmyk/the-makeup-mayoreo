@@ -5,7 +5,7 @@
 //    api/cotizacion/pagar, y los avisos "Estamos activando nuestra nueva pasarela").
 //  - FACTURA: cuando Mar ya tenga su RFC y pueda timbrar. Confirmar antes el plazo.
 // El bot lleva su propia copia de estas reglas en makeup-bot/src/conocimiento.ts y agente.ts.
-export const ACEPTA_TARJETA: boolean = false;
+export const ACEPTA_TARJETA: boolean = true; // 17-dic-2026: Stripe en modo activo
 export const FACTURA: boolean = false;
 
 /** "Tarjeta, transferencia SPEI o depósito en efectivo en OXXO" */
