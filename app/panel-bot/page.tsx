@@ -13,7 +13,7 @@ type Conv = {
   lote_id: string | null; ultimo_cliente_en: string | null; ultimo_bot_en: string | null; resumen: Record<string, unknown> | null;
   etapa?: string; compras?: number; total_compras?: number; origen?: string | null; creada?: string;
   // CRM (26-oct-2026)
-  ultima_compra?: number | null; monto?: number | null; pagada?: boolean; apartado?: number; escalada_en?: string | null; motivo_escalacion?: string | null; aviso_abierto?: string | null;
+  ultima_compra?: number | null; monto?: number | null; pagada?: boolean; apartado?: number; escalada_en?: string | null; motivo_escalacion?: string | null; aviso_abierto?: string | null; plantillas_pendientes?: string[];
   etiquetas?: string[] | null;
   // Spam (sql/03 del bot; sin la columna vale resumen.ignoradaEn).
   ignorada?: boolean | null;
@@ -85,7 +85,7 @@ const ETAPAS: Record<string, { t: string; c: string; i: string; ayuda: string }>
   perdida: { t: "Perdida", c: "#6b7280", i: "❌", ayuda: "Dijo que no" },
 };
 const ORDEN_EMBUDO = ["contacto", "cotizada", "seguimiento", "sin_atender", "en_control", "por_confirmar", "apartada", "compro", "perdida"] as const;
-const FILTROS = ["todas", "sin responder", "sin leer", ...ORDEN_EMBUDO] as const;
+const FILTROS = ["todas", "sin responder", "sin leer", "plantilla por mandar", ...ORDEN_EMBUDO] as const;
 const PERIODOS: [number, string][] = [[7, "7 días"], [30, "30 días"], [45, "45 días"], [90, "90 días"], [365, "1 año"], [0, "Todo"]];
 const fechaCorta = (ms: number | null | undefined) => (ms ? new Date(ms).toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", year: "2-digit" }) : "—");
 /** Segmento de una clienta según sus compras. */
@@ -151,7 +151,13 @@ type HiloT = { mensajes: Msg[]; conversacion: Conv | null; cotizacion: Record<st
 type Programado = { id: string; en: string; canalId: string; usuario: string; textos: string[]; indicacion?: string | null; estado: string; nota?: string; hecho?: string };
 /** (Bloque 2) Tema que el bot le pasó al equipo; puede haber varios abiertos por chat. */
 type Tema = { id: string; motivo: string; resumen: string; fecha: string; vence?: string; abierta?: boolean; cerradaEn?: string };
-type ResumenB2 = { escalacion?: { motivo: string; resumen: string; fecha: string; abierta?: boolean; vence?: string } | null; escalaciones?: Tema[]; indicacion?: { texto: string; en: string; por: string } | null; optOutEn?: string | null; optOutCita?: string | null };
+type PlantillaSug = { clave: string; params: string[]; texto: string; en: string };
+const NOMBRE_PLANTILLA: Record<string, string> = {
+  seguimiento1: "Seguimiento 1", seguimiento2: "Seguimiento 2 (día 3)", seguimiento3: "Seguimiento 3 (día 6)", lote_liberado: "Lote liberado",
+  opinion: "Pedir opinión", lista_espera: "Ya hay lo que esperaba", saludo: "Saludo", cotizacion_web: "Pedido de la página",
+  recompra: "Lotes nuevos (recompra)", apartado: "Recordatorio de apartado", pidio_tiempo: "Pidió tiempo (48 h)", retomar: "Retomar",
+};
+type ResumenB2 = { plantillasSugeridas?: PlantillaSug[]; escalacion?: { motivo: string; resumen: string; fecha: string; abierta?: boolean; vence?: string } | null; escalaciones?: Tema[]; indicacion?: { texto: string; en: string; por: string } | null; optOutEn?: string | null; optOutCita?: string | null };
 /** Temas abiertos (con la lista nueva o, en chats de antes, la escalación única). */
 function temasAbiertos(cv: Conv | null | undefined): Tema[] {
   const r = (cv?.resumen ?? {}) as ResumenB2;
@@ -653,6 +659,11 @@ export default function PanelBot() {
     if (d?.ok) { setAviso(ok + (d.mensaje && d.mensaje !== ok ? ` · ${d.mensaje}` : "")); await cargarLista(); if (selRef.current === canal) await cargarHilo(canal); }
     return d;
   }
+  async function plantillaSugerida(canal: string, s: PlantillaSug, op: "mandar" | "descartar") {
+    const nom = NOMBRE_PLANTILLA[s.clave] || s.clave;
+    if (op === "mandar" && !window.confirm(`¿Mandar la plantilla «${nom}» por WhatsApp?\n\n${s.texto}`)) return;
+    await accionChat(canal, { accion: "plantilla-sugerida", clave: s.clave, op }, op === "mandar" ? `📨 ${nom} enviada` : `🗑 ${nom} descartada`);
+  }
   async function resuelto(canal: string) {
     const r = window.prompt("¿Qué decidió el equipo? (opcional)\n\nSi lo escribes, el bot se lo dice a la clienta y cumple lo que le prometió. Vacío = solo se marca resuelto.", "");
     if (r == null) return;
@@ -796,12 +807,12 @@ export default function PanelBot() {
       .filter((c) => !f || (c.nombre ?? "").toLowerCase().includes(f) || (c.telefono ?? "").includes(f) || c.canal_id.includes(f) || (c.cotizacion_id ?? "").toLowerCase().includes(f) || (c.lote_id ?? "").toLowerCase().includes(f))
       .filter((c) => canalVer === "todos" || c.canal_id.startsWith(canalVer + ":"))
       .filter((c) => !filtroEtiqueta || (c.etiquetas || []).includes(filtroEtiqueta))
-      .filter((c) => filtroEtapa === "todas" ? true : filtroEtapa === "sin responder" ? sinResponderDesde(c) != null : filtroEtapa === "sin leer" ? sinLeer(c) : c.etapa === filtroEtapa);
+      .filter((c) => filtroEtapa === "todas" ? true : filtroEtapa === "sin responder" ? sinResponderDesde(c) != null : filtroEtapa === "sin leer" ? sinLeer(c) : filtroEtapa === "plantilla por mandar" ? Boolean(c.plantillas_pendientes?.length) : c.etapa === filtroEtapa);
   }, [convs, filtro, filtroEtapa, sinLeer, canalVer, filtroEtiqueta]);
   const etiquetasCat = config?.etiquetas ?? [];
   const etiquetaDe = (id: string) => etiquetasCat.find((e) => e.id === id);
   const rapidas = config?.respuestas_rapidas ?? RAPIDAS;
-  const conteo = (f: (typeof FILTROS)[number]) => f === "todas" ? convs.length : f === "sin responder" ? nSinResp : f === "sin leer" ? nSinLeer : convs.filter((c) => c.etapa === f).length;
+  const conteo = (f: (typeof FILTROS)[number]) => f === "todas" ? convs.length : f === "sin responder" ? nSinResp : f === "sin leer" ? nSinLeer : f === "plantilla por mandar" ? convs.filter((c) => c.plantillas_pendientes?.length).length : convs.filter((c) => c.etapa === f).length;
   // Embudo: mismas conversaciones, con búsqueda, canal y "solo sin responder".
   const tablero = useMemo(() => {
     const f = filtro.trim().toLowerCase();
@@ -920,6 +931,7 @@ export default function PanelBot() {
                   <div className="l2">
                     <span className="etq" style={{ background: et.c }}>{et.t}</span>
                     {c.estado === "escalada" && <span className="etq" style={{ background: "#e0a000" }}>EN TU CONTROL</span>}
+                    {Boolean(c.plantillas_pendientes?.length) && <span className="etq" style={{ background: "#7c3aed" }} title="Toca mandarle una plantilla: ábrelo y dale Mandar o descártala">📨 {c.plantillas_pendientes!.length === 1 ? "plantilla" : `${c.plantillas_pendientes!.length} plantillas`}</span>}
                     {c.aviso_abierto && <span className="etq" style={{ background: "#b45309" }} title="El bot avisó al equipo y sigue atendiendo">🔔 {c.aviso_abierto}</span>}
                     {c.estado === "pausada" && <span className="etq" style={{ background: "#6b7280" }}>pausada</span>}
                     {(c.compras ?? 0) > 0 && <span className="etq" style={{ background: "#16a34a" }}>🛍 {c.compras} · {fmx(c.total_compras)}</span>}
@@ -997,6 +1009,18 @@ export default function PanelBot() {
                       <div className="pb-banda gris">
                         🔕 Pidió no recibir mensajes{((cv?.resumen ?? {}) as ResumenB2).optOutCita ? <> («{String(((cv?.resumen ?? {}) as ResumenB2).optOutCita).slice(0, 80)}»)</> : null}: no le sale nada automático. Si escribe, se le contesta normal.
                         <button onClick={() => permitirAvisos(sel)}>🔔 Permitir avisos</button>
+                      </div>
+                    )}
+                    {(((cv?.resumen ?? {}) as ResumenB2).plantillasSugeridas || []).length > 0 && (
+                      <div className="pb-banda b2-temas">
+                        <b>📨 Plantillas por mandar (ya no salen solas):</b>
+                        {(((cv?.resumen ?? {}) as ResumenB2).plantillasSugeridas || []).map((s) => (
+                          <span key={s.clave} className="b2-tema" title={s.texto}>
+                            {NOMBRE_PLANTILLA[s.clave] || s.clave} · {fechaB2(s.en)}{s.texto ? ` · ${s.texto.slice(0, 90)}` : ""}
+                            <button disabled={ocupado} onClick={() => plantillaSugerida(sel, s, "mandar")} title="Manda esta plantilla de WhatsApp a la clienta">📨 Mandar</button>
+                            <button disabled={ocupado} onClick={() => plantillaSugerida(sel, s, "descartar")} title="Ya no aplica: se quita y no se vuelve a sugerir">🗑</button>
+                          </span>
+                        ))}
                       </div>
                     )}
                     {temasAbiertos(cv).length > 0 && (
@@ -1085,7 +1109,7 @@ export default function PanelBot() {
                   {cerrada ? (
                     <div className="pb-cerrada">
                       ⏳ La ventana de 24 h de WhatsApp está cerrada{cv?.ultimo_cliente_en ? ` (escribió por última vez el ${hora(cv.ultimo_cliente_en)})` : ""}. WhatsApp solo deja mandar plantillas aprobadas:
-                      los seguimientos y avisos de pago/guía salen solos. En cuanto la clienta vuelva a escribir, se abre otra vez.
+                      solo los avisos de pago confirmado y de guía salen solos; las demás plantillas se mandan con botón. En cuanto la clienta vuelva a escribir, se abre otra vez.
                       <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
                         <button disabled={ocupado} title="Manda la plantilla de saludo a esta clienta" onClick={saludar}>👋 Mandar saludo</button>
                         {sel.startsWith("wa:") && <button disabled={ocupado} title="Elegir otra plantilla aprobada por Meta" onClick={abrirPlantillas}>📨 Mandar plantilla</button>}

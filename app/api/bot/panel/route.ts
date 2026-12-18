@@ -209,7 +209,7 @@ export async function GET(req: Request) {
       const marca = [dias, mc?.[0]?.actualizada, mp?.[0]?.id, nPend, mo?.[0]?.fecha_pago, mt?.[0]?.transferencia_aviso_en, ma?.[0]?.apartado_en].join("|");
       if (url.searchParams.get("marca") === marca) return j({ sinCambios: true, marca });
       // `etiquetas` es de sql/02 del bot: si todavía no se corre, se lee sin ella.
-      const campos = "canal_id,canal,nombre,telefono,estado,cotizacion_id,lote_id,ultimo_cliente_en,ultimo_bot_en,origen,creada,resumen->noInteresadaEn,resumen->pidioTiempo,resumen->interes,resumen->escalacion,resumen->comprobante";
+      const campos = "canal_id,canal,nombre,telefono,estado,cotizacion_id,lote_id,ultimo_cliente_en,ultimo_bot_en,origen,creada,resumen->noInteresadaEn,resumen->pidioTiempo,resumen->interes,resumen->escalacion,resumen->comprobante,resumen->plantillasSugeridas";
       type FilaConv = { canal_id: string; canal: string; nombre: string | null; telefono: string | null; estado: string; cotizacion_id: string | null; lote_id: string | null; ultimo_cliente_en: string | null; ultimo_bot_en: string | null; origen: string | null; creada: string | null; noInteresadaEn: unknown; pidioTiempo: unknown; interes: unknown; escalacion: unknown; comprobante: unknown; etiquetas?: string[] | null };
       const leerConvs = async (): Promise<{ data: FilaConv[] | null }> => {
         const q1 = await sb.from("mk_conversaciones").select(campos + ",etiquetas").gte("actualizada", desde).order("ultimo_cliente_en", { ascending: false, nullsFirst: false }).limit(dias ? 500 : 1000);
@@ -244,12 +244,14 @@ export async function GET(req: Request) {
         const cot = c.cotizacion_id ? cotPorId.get(String(c.cotizacion_id)) || null : null;
         const etapa = etapaDe(c, cot, cp?.n ?? 0, ultimaAccion.get(c.canal_id) || null, cp?.ultima ?? 0);
         // Sin el resumen completo en la lista: solo lo que la tarjeta usa.
-        const { escalacion, comprobante, ...resto } = c as Record<string, unknown> & { canal_id: string; creada?: string | null; cotizacion_id?: string | null };
+        const { escalacion, comprobante, plantillasSugeridas, ...resto } = c as Record<string, unknown> & { canal_id: string; creada?: string | null; cotizacion_id?: string | null };
         void comprobante;
         return {
           ...resto, etapa,
           compras: cp?.n ?? 0, total_compras: cp?.total ?? 0, ultima_compra: cp?.ultima ?? null,
           monto: cot ? Number(cot.total) || 0 : null, pagada: Boolean(cot?.pagada), apartado: Number(cot?.apartado_monto) || 0,
+          // (17-dic-2026) Plantillas que ya no salen solas: el equipo las manda con botón.
+          plantillas_pendientes: Array.isArray(plantillasSugeridas) ? (plantillasSugeridas as { clave: string }[]).map((x) => x.clave) : [],
           escalada_en: (escalacion as { fecha?: string } | null)?.fecha ?? null,
           motivo_escalacion: (escalacion as { motivo?: string } | null)?.motivo ?? null,
           // Aviso abierto con el bot atendiendo (no es escalada). Los proveedores no cuentan: no hay clienta esperando.
@@ -475,7 +477,7 @@ export async function POST(req: Request) {
     // (23-nov-2026) Control del bot, etiquetas, plantillas y ajustes (modelo UVDTF).
     resuelto: "/admin/resuelto", reiniciar: "/admin/reiniciar", "borrar-prueba": "/admin/borrar-prueba", etiquetas: "/admin/etiquetas",
     config: "/admin/config", regla: "/admin/regla", "reglas-proponer": "/admin/reglas-proponer", reactivar: "/admin/reactivar",
-    plantillas: "/admin/plantillas", plantilla: "/admin/plantilla", salud: "/admin/salud",
+    plantillas: "/admin/plantillas", plantilla: "/admin/plantilla", "plantilla-sugerida": "/admin/plantilla-sugerida", salud: "/admin/salud",
     // (2-dic-2026, Bloque 1) Spam: el bot no contesta ni avisa.
     ignorar: "/admin/ignorar",
     // (3-dic-2026, Bloque 2) Indicarle al bot, retomar con indicación, mensajes programados, avisos y collage.
