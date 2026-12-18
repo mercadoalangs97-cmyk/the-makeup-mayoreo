@@ -1585,7 +1585,9 @@ const estilos = `
   .pb-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; background: #fff; border-bottom: 1px solid #f2e0d8; position: sticky; top: 0; z-index: 2; }
   .pb-top nav { display: flex; gap: 6px; } .pb-modo { margin-left: auto; font-size: 13px; display: flex; gap: 6px; align-items: center; }
   .pb-chats { display: grid; grid-template-columns: 340px 1fr; height: calc(100vh - 58px); }
-  .pb-lista { overflow: auto; border-right: 1px solid #f2e0d8; background: #fff; padding: 8px; display: grid; gap: 6px; align-content: start; }
+  /* Columna flexible y sin encoger (17-dic-2026): en rejilla con alto fijo, las tarjetas con dos renglones de etiquetas se encimaban. */
+  .pb-lista { overflow: auto; border-right: 1px solid #f2e0d8; background: #fff; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .pb-lista > * { flex: none; }
   .pb-conv { text-align: left; display: block; width: 100%; border: 1px solid #f2e0d8; background: #fff; color: inherit; border-radius: 10px; padding: 8px 10px; }
   .pb-conv.sel { border-color: #c9807a; background: #fdf3f0; } .pb-conv.escalada { border-left: 4px solid #e0a000; } .pb-conv.pausada { opacity: .6; }
   .pb-conv .l1 { display: flex; gap: 6px; align-items: baseline; } .pb-conv .hace { margin-left: auto; color: #8a7068; font-size: 12px; }
