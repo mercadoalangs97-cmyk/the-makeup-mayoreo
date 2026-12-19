@@ -1438,8 +1438,10 @@ export default function PanelBot() {
                     {c.canal_id && (() => {
                       const cv = convs.find((x) => x.canal_id === c.canal_id);
                       const sr = sinResponderDesde(cv);
-                      return <button className={"chat-cot" + (sr != null ? " espera" : "")} title={sr != null ? "Escribió y nadie le ha contestado" : "Abrir su conversación"}
-                        onClick={() => { setFiltroEtapa("todas"); setTab("chats"); setSel(c.canal_id); }}>💬 {sr != null ? `${cv?.estado === "escalada" ? "🔴 " : ""}${duracion(sr)}` : "Chat"}</button>;
+                      // En tu control (escalada) va en rojo aunque el bot haya contestado al último.
+                      const esc = cv?.estado === "escalada";
+                      return <button className={"chat-cot" + (sr != null || esc ? " espera" : "")} title={sr != null ? "Escribió y nadie le ha contestado" : esc ? "Está en tu control: te toca" : "Abrir su conversación"}
+                        onClick={() => { setFiltroEtapa("todas"); setTab("chats"); setSel(c.canal_id); }}>💬 {sr != null ? `${esc ? "🔴 " : ""}${duracion(sr)}` : esc ? "🔴 Te toca" : "Chat"}</button>;
                     })()}
                   </td>
                   <td>{c.canal_id ? <button className="link" onClick={() => { setTab("chats"); setSel(c.canal_id); }}>{c.sitio?.cliente_nombre || c.canal_id}</button> : <span>{c.sitio?.cliente_nombre || "—"} <small>(página)</small></span>}</td>
