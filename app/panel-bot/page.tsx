@@ -1,6 +1,7 @@
 "use client";
 import { LOTES } from "@/app/lib/lotes";
 import LinkOpinion from "./LinkOpinion";
+import { AvisosCelular, pushActivo } from "./AvisosCelular";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -311,6 +312,9 @@ export default function PanelBot() {
   const [filtroEtapa, setFiltroEtapa] = useState<(typeof FILTROS)[number]>("todas");
   const [visto, setVisto] = useState<Record<string, string>>({});
   const [avisosOn, setAvisosOn] = useState(false);
+  // (18-dic-2026) Si este navegador ya recibe avisos push (AvisosCelular), el aviso lo manda el servidor: aquí solo suena.
+  const pushRef = useRef(false);
+  const alCambiarPush = useCallback((v: boolean) => { pushRef.current = v; }, []);
   const [opinion, setOpinion] = useState<{ nombre?: string; compra?: string } | null>(null); // ventana "Link de opinión"
   const cerrarOpinion = useCallback(() => setOpinion(null), []);
   const [clientas, setClientas] = useState<Clienta[]>([]);
@@ -408,7 +412,7 @@ export default function PanelBot() {
         const nuevos = lista.filter((c) => c.ultimo_cliente_en && c.ultimo_cliente_en > (previo[c.canal_id] || ""));
         if (nuevos.length) {
           sonar();
-          if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          if (!pushRef.current && typeof Notification !== "undefined" && Notification.permission === "granted") {
             for (const c of nuevos.slice(0, 3)) {
               try {
                 const n = new Notification(`${c.estado === "escalada" ? "🔴 En tu control · " : "💬 "}${c.nombre || c.telefono || "Clienta"}`, { body: c.estado === "escalada" ? "Te escribió y está esperando que le contestes" : "Mensaje nuevo", tag: c.canal_id });
@@ -520,7 +524,21 @@ export default function PanelBot() {
     const v = leerVisto();
     setVisto(v);
     setAvisosOn(typeof Notification !== "undefined" && Notification.permission === "granted");
+    void pushActivo().then((v) => { pushRef.current = v; });
   }, []);
+  // Al tocar un aviso push se abre /panel-bot#c=<canal>: se va directo a ese chat.
+  useEffect(() => {
+    if (!token) return;
+    const abrir = () => {
+      const m = /^#c=(.+)$/.exec(window.location.hash);
+      if (!m) return;
+      setTab("chats"); setSel(decodeURIComponent(m[1]));
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    };
+    abrir();
+    window.addEventListener("hashchange", abrir);
+    return () => window.removeEventListener("hashchange", abrir);
+  }, [token]);
   useEffect(() => {
     // Primera vez en este dispositivo: lo que ya existía no cuenta como "sin leer".
     if (!convs.length) return;
@@ -1251,6 +1269,7 @@ export default function PanelBot() {
 
       {tab === "embudo" && (
         <section className="pb-embudo">
+          <AvisosCelular token={token} alCambiar={alCambiarPush} />
           {kpis && (
             <div className="pb-kpis">
               <div><b>{kpis.conversaciones}</b><span>conversaciones</span></div>
@@ -1452,6 +1471,7 @@ export default function PanelBot() {
         <div className="pb-hoja-fondo" onClick={() => setMasMovil(false)}>
           <div className="pb-hoja" role="dialog" aria-label="Más secciones" onClick={(e) => e.stopPropagation()}>
             <div className="asa" aria-hidden />
+            <AvisosCelular token={token} compacto alCambiar={alCambiarPush} />
             <div className="rejilla">
               <button type="button" className={tab === "lotes" ? "on" : ""} onClick={() => { setMasMovil(false); setTab("lotes"); cargarLotes(); }}><span className="ico" aria-hidden>🎁</span>Lotes</button>
               <button type="button" className={tab === "ajustes" ? "on" : ""} onClick={() => { setMasMovil(false); setTab("ajustes"); cargarConfig(); }}><span className="ico" aria-hidden>⚙️</span>Ajustes</button>
@@ -1597,6 +1617,16 @@ function Ajustes({ config, accion, recargar, ocupado }: { config: Config; accion
 }
 
 const estilos = `
+  /* Avisos al celular (AvisosCelular.tsx, 18-dic-2026) — se ve en PC y celular */
+  .av-caja { background: #fdf3f0; border: 1px solid #f2d3db; border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; font-size: 13.5px; line-height: 1.45; color: #2a1519; }
+  .av-caja p { margin: 0 0 8px; }
+  .av-caja p:last-child { margin-bottom: 0; }
+  .av-caja.compacto { margin: 0 0 12px; }
+  .av-caja .av-btn { padding: 8px 14px; font-size: 14px; border-radius: 999px; border: 1px solid #B01E3A; background: #B01E3A; color: #fff; font-weight: 600; cursor: pointer; }
+  .av-caja .av-btn.borde { background: #fff; color: #B01E3A; padding: 4px 12px; font-size: 13px; }
+  .av-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .av-caja .av-quitar { background: none; border: 0; padding: 0; color: #6e5159; text-decoration: underline; font-size: 12.5px; cursor: pointer; }
+  .av-msg { color: #6e5159; font-size: 12.5px; }
   .pb, .pb-login { font-family: Jost, system-ui, sans-serif; color: #2c2420; background: #faf6f0; min-height: 100vh; }
   .pb-login { display: grid; place-items: center; padding: 16px; }
   .pb-card { background: #fff; padding: 24px; border-radius: 14px; width: min(360px, 100%); display: grid; gap: 10px; box-shadow: 0 4px 24px #0001; }
