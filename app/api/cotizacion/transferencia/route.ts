@@ -6,6 +6,8 @@ import { enviarCorreosVenta, type OrdenCorreo } from "../../../lib/email";
 import { LOTES } from "../../../lib/lotes";
 import { fuenteValida } from "../../../lib/origen";
 import { esBotAutorizado } from "../../../lib/botAuth";
+import { cargosFactura, facturaDisponible, facturaPedida, ligaFactura } from "../../../lib/factura";
+import { SITE_URL } from "../../../lib/site";
 
 // La clienta pagó por TRANSFERENCIA (fuera de Mercado Pago). Aquí se registra
 // ese pago a mano desde el panel y de ahí en adelante todo sigue el MISMO
@@ -150,6 +152,9 @@ export async function POST(req: Request) {
     ...(idx === 0 && descuento > 0 ? { descuento } : {}),
   }));
 
+  // Factura (18-dic-2026): más IVA; por transferencia u OXXO no hay comisión.
+  const conFactura = facturaPedida(cot) && facturaDisponible();
+  const iva = conFactura ? cargosFactura(subtotalConDescuento + envioCosto).iva : 0;
   const origen = fuenteValida(g.origen_visita);
   const envioOrden = {
     ...env,
@@ -164,6 +169,7 @@ export async function POST(req: Request) {
     referencia_pago: txt(body.referencia).slice(0, 60) || null,
     ...(faltan.length ? { faltan_datos: faltan } : {}),
     ...(origen ? { origen_visita: origen } : {}),
+    factura: conFactura ? { pedida: true, iva, recargo_tarjeta: 0, forma: "transferencia" } : false,
   };
 
   // Si la clienta ya le había dado a "Pagar", esa orden existe sin saldar:
@@ -219,7 +225,7 @@ export async function POST(req: Request) {
 
   // MISMA llamada que hace el webhook con un pago aprobado. La transferencia
   // no cobra comisión: el neto es el total, a diferencia de Mercado Pago.
-  const totalCobrado = subtotalConDescuento + envioCosto;
+  const totalCobrado = Math.round((subtotalConDescuento + envioCosto + iva) * 100) / 100;
   const { data: resultado, error } = await sb.rpc("procesar_pago_web", {
     p_orden_id: ordenId,
     p_payment_id: "TRANSFER-" + (txt(body.referencia).slice(0, 40) || Date.now()),
@@ -309,5 +315,7 @@ export async function POST(req: Request) {
     hayGuia,
     yaEnviada,
     ...(faltan.length ? { faltan } : {}),
+    // Liga de autofactura: el bot se la manda a la clienta (solo si pidió factura).
+    factura: conFactura ? ligaFactura(SITE_URL, id) : null,
   });
 }

@@ -62,7 +62,7 @@ export default function Terminos() {
                 cambiar sin previo aviso; el precio válido es el mostrado al momento de tu compra. El pago
                 se hace por {FORMAS_PAGO} y otras tiendas, a la cuenta del negocio. El pedido se confirma al
                 verificar el pago. {ACEPTA_TARJETA && "Los pagos con tarjeta los procesa nuestra pasarela de pago. "}
-                No almacenamos datos de tarjetas. {FACTURA && FACTURA_RESPUESTA.replace("Sí. Mándanos", "Si necesitas factura, mándanos")}
+                No almacenamos datos de tarjetas. {FACTURA && FACTURA_RESPUESTA.replace(/^Sí, en compras/, "Facturamos las compras")}
               </p>
             </div>
           </section>

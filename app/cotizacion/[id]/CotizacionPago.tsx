@@ -43,6 +43,18 @@ export type CotData = {
   apartado: number;
   /** Cuando se pagó el anticipo (ms). Marca el inicio de los 5 días. */
   apartadoEn: number;
+  /** Factura (18-dic-2026): más IVA; con tarjeta, además la comisión bancaria de ese IVA. */
+  factura: {
+    disponible: boolean;
+    pedida: boolean;
+    iva: number;
+    ivaSiPide: number;
+    recargoTarjeta: number;
+    recargoSiPide: number;
+    liga: string | null;
+    uuid: string | null;
+    bloqueada: boolean;
+  };
   yaTiene: {
     nombre: string;
     telefono: string;
@@ -108,6 +120,29 @@ export default function CotizacionPago({ c }: { c: CotData }) {
   const [datos, setDatos] = useState(c.yaTiene);
   // (17-dic-2026) Tarjeta con Stripe (página de pago de Stripe; nunca vemos la tarjeta). Contra entrega no se cobra así.
   const conTarjeta = ACEPTA_TARJETA && !/^contra entrega/i.test(c.envioPaqueteria || "");
+  const [cambiandoFactura, setCambiandoFactura] = useState(false);
+  async function cambiarFactura(quiere: boolean) {
+    if (cambiandoFactura) return;
+    setCambiandoFactura(true);
+    setErr("");
+    try {
+      const res = await fetch("/api/cotizacion/factura", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: c.id, factura: quiere }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(data.error || "No se pudo cambiar. Intenta de nuevo.");
+        setCambiandoFactura(false);
+        return;
+      }
+      window.location.reload();
+    } catch {
+      setErr("Error de conexión. Revisa tu internet e intenta de nuevo.");
+      setCambiandoFactura(false);
+    }
+  }
   async function pagarTarjeta() {
     if (yendo) return;
     setYendo(true);
@@ -319,10 +354,35 @@ export default function CotizacionPago({ c }: { c: CotData }) {
             </span>
             <b>{c.envioCosto > 0 ? fmx(c.envioCosto) : /^contra entrega/i.test(c.envioPaqueteria) ? "Sin costo" : "Por confirmar"}</b>
           </div>
+          {c.factura.pedida && (
+            <div className="cot-d-row">
+              <span>IVA 16 % (factura)</span>
+              <b>{fmx(c.factura.iva)}</b>
+            </div>
+          )}
           <div className="cot-d-row cot-d-total">
             <span>Total a pagar</span>
             <b className="serif">{fmx(c.total)}</b>
           </div>
+          {!c.pagada && !c.loteNoDisponible && c.factura.disponible && !c.factura.bloqueada && (
+            <label className="cot-factura">
+              <input
+                type="checkbox"
+                checked={c.factura.pedida}
+                disabled={cambiandoFactura}
+                onChange={(e) => cambiarFactura(e.target.checked)}
+              />
+              <span>
+                <b>🧾 Quiero factura</b> (+IVA 16 %: {fmx(c.factura.ivaSiPide)})
+                <em>
+                  {conTarjeta
+                    ? `Con tarjeta se suma la comisión del banco sobre el IVA (${fmx(c.factura.recargoSiPide)}). `
+                    : ""}
+                  Márcalo antes de pagar. Al confirmarse tu pago te llega la liga para generar tu factura tú misma.
+                </em>
+              </span>
+            </label>
+          )}
           <AvisoSalida />
         </div>
 
@@ -504,6 +564,11 @@ export default function CotizacionPago({ c }: { c: CotData }) {
         {c.pagada ? (
           <div className="cot-pagada">
             ✓ Esta cotización ya fue pagada. ¡Gracias por tu compra!
+            {c.factura.uuid ? (
+              <span className="cot-factura-ok">🧾 Tu factura ya se generó y te la enviamos por correo.</span>
+            ) : c.factura.liga ? (
+              <a className="cot-btn" href={c.factura.liga}>🧾 Generar mi factura →</a>
+            ) : null}
           </div>
         ) : c.loteNoDisponible ? (
           <div className="cot-apartado-venc">
@@ -568,8 +633,8 @@ export default function CotizacionPago({ c }: { c: CotData }) {
                 {yendo
                   ? "Abriendo el pago…"
                   : c.apartado > 0
-                  ? `💳 Pagar el resto ${fmx(saldo)} con tarjeta →`
-                  : `💳 Pagar ${fmx(c.total)} con tarjeta →`}
+                  ? `💳 Pagar el resto ${fmx(saldo + c.factura.recargoTarjeta)} con tarjeta →`
+                  : `💳 Pagar ${fmx(c.total + c.factura.recargoTarjeta)} con tarjeta →`}
               </button>
             )}
             <button

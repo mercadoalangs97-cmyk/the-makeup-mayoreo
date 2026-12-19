@@ -221,7 +221,10 @@ export const LOTES: Lote[] = [
 ];
 
 export function fmx(n: number): string {
-  return "$" + Number(n).toLocaleString("es-MX");
+  // Con centavos solo si los hay (el IVA de una factura): "$2,597" / "$3,012.52".
+  const x = Number(n);
+  const cent = Math.round(x * 100) % 100 !== 0;
+  return "$" + x.toLocaleString("es-MX", { minimumFractionDigits: cent ? 2 : 0, maximumFractionDigits: 2 });
 }
 
 // ---- Envío de LOTES (se cotiza con Skydropx según peso/medidas de la caja) ----

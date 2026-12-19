@@ -6,6 +6,7 @@ import { crearCobro, stripeConfigurado } from "../../../lib/stripe";
 import { itemsDeCotizacion, loteFisicoOcupado, resolverItems } from "../../../lib/cotItems";
 import { lotesAgotados } from "../../../lib/disponibilidad";
 import { SITE_URL } from "../../../lib/site";
+import { cargosFactura, facturaDisponible, facturaPedida } from "../../../lib/factura";
 
 // La clienta abre su cotización y le da "Pagar": creamos la orden con los datos
 // que YA capturamos (no tiene que llenar nada) y la mandamos a Mercado Pago.
@@ -158,6 +159,10 @@ export async function POST(req: Request) {
     ...(idx === 0 && descuento > 0 ? { descuento } : {}),
   }));
 
+  // Factura (18-dic-2026): más IVA y, por pagar con tarjeta, la comisión del banco sobre ese IVA.
+  const conFactura = facturaPedida(cot) && facturaDisponible();
+  const cargos = conFactura ? cargosFactura(subtotalConDescuento + envioCosto) : { iva: 0, recargoTarjeta: 0 };
+
   const ordenId = randomUUID();
   const ahora = Date.now();
 
@@ -178,6 +183,7 @@ export async function POST(req: Request) {
       servicio_code: cot.envio_servicio_code || "",
       dias: cot.envio_dias ?? null,
       cotizacion: id,
+      ...(conFactura ? { factura: { pedida: true, iva: cargos.iva, recargo_tarjeta: cargos.recargoTarjeta, forma: "tarjeta" } } : { factura: false }),
     },
     cliente: env.nombre || cot.cliente_nombre || "Cliente",
     email: env.email || null,
@@ -209,7 +215,7 @@ export async function POST(req: Request) {
               id: resuelto.items[0].ref,
               title: (titulo + " · saldo (ya apartaste $" + apartado.toLocaleString("es-MX") + ")").slice(0, 250),
               quantity: 1,
-              unit_price: Math.max(1, totalConEnvio - apartado),
+              unit_price: Math.max(1, totalConEnvio + cargos.iva - apartado),
               currency_id: "MXN",
             },
           ]
@@ -222,6 +228,10 @@ export async function POST(req: Request) {
               currency_id: "MXN",
             },
           ];
+    if (conFactura) {
+      if (apartado === 0) mpItems.push({ id: "iva", title: "IVA 16 % (factura)", quantity: 1, unit_price: cargos.iva, currency_id: "MXN" });
+      if (cargos.recargoTarjeta > 0) mpItems.push({ id: "comision", title: "Comisión bancaria del IVA (pago con tarjeta)", quantity: 1, unit_price: cargos.recargoTarjeta, currency_id: "MXN" });
+    }
     if (apartado === 0 && envioCosto > 0) {
       mpItems.push({
         id: "envio",

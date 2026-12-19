@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import { fmx, WPP } from "./lotes";
 import { SITE_URL } from "./site";
 import { DIAS_ENVIO, proximaSalida } from "./diasEnvio";
+import { ligaFactura } from "./factura";
 
 // Remitente (debe ser del dominio verificado en Resend)
 export const EMAIL_NEGOCIO = "ventas@themakeup.com.mx";
@@ -29,6 +30,9 @@ type Envio = {
   estado?: string; referencias?: string;
   costo_cobrado?: number; // envío cobrado al cliente (0 = gratis)
   modo?: "amarea" | "coordinar"; // amarea = tarifa fija/gratis; coordinar = lotes
+  cotizacion?: string;
+  // (18-dic-2026) Factura pedida: IVA cobrado y, con tarjeta, la comisión de ese IVA.
+  factura?: { pedida?: boolean; iva?: number; recargo_tarjeta?: number } | false;
 };
 export type OrdenCorreo = {
   id: string;
@@ -122,10 +126,20 @@ export function htmlCliente(o: OrdenCorreo): string {
   const nombre = o.cliente || o.envio?.nombre || "";
   const coordinar = o.envio?.modo === "coordinar";
   const envioCobrado = o.envio?.costo_cobrado ?? 0;
-  const granTotal = o.total + (coordinar ? 0 : envioCobrado);
+  const fac = o.envio?.factura && o.envio.factura.pedida ? o.envio.factura : null;
+  const ivaFac = Number(fac?.iva) || 0, recargoFac = Number(fac?.recargo_tarjeta) || 0;
+  const granTotal = Math.round((o.total + (coordinar ? 0 : envioCobrado) + ivaFac + recargoFac) * 100) / 100;
   const filaEnvio = coordinar
     ? totalRow("Envío", "Se coordina por WhatsApp")
     : totalRow("Envío", envioCobrado === 0 ? "Gratis" : fmx(envioCobrado));
+  const filasFactura = fac
+    ? totalRow("IVA 16 % (factura)", fmx(ivaFac)) + (recargoFac > 0 ? totalRow("Comisión bancaria del IVA", fmx(recargoFac)) : "")
+    : "";
+  const liga = fac && o.envio?.cotizacion ? ligaFactura(SITE_URL, o.envio.cotizacion) : null;
+  const bloqueFactura = liga
+    ? `<p style="text-align:center;margin:18px 0 0"><a href="${liga}" style="display:inline-block;background:${C.charcoal};color:#fff;text-decoration:none;padding:12px 24px;border-radius:999px;font-size:14px;font-weight:bold">🧾 Generar mi factura</a></p>
+    <p style="color:${C.muted};font-size:12.5px;text-align:center;margin:6px 0 0">Tú misma la generas con tus datos fiscales, dentro del mes de tu compra.</p>`
+    : "";
   const mensajeEnvio = coordinar
     ? `📲 <b>Te contactaremos por WhatsApp</b> para coordinar el envío y su costo. Si algún dato de arriba está mal, respóndenos este correo.`
     : `📦 <b>Tu pedido sale ${proximaSalida().etiqueta}</b> (hacemos envíos ${DIAS_ENVIO}). Te avisaremos por WhatsApp con tu número de guía. Si algún dato de arriba está mal, respóndenos este correo.`;
@@ -135,8 +149,10 @@ export function htmlCliente(o: OrdenCorreo): string {
     <table role="presentation" style="width:100%;border-collapse:collapse;margin-top:6px">
       ${totalRow("Subtotal", fmx(o.total))}
       ${filaEnvio}
+      ${filasFactura}
       ${totalRow("Total pagado", fmx(granTotal), true)}
     </table>
+    ${bloqueFactura}
     <h3 style="color:${C.charcoal};font-size:15px;margin:22px 0 6px">📦 Tus datos de envío</h3>
     ${bloqueEnvio(o.envio)}
     <p style="color:${C.text};font-size:14px;margin:16px 0 0;background:${C.cream};padding:12px 14px;border-radius:10px">
@@ -163,6 +179,7 @@ export function htmlNegocio(o: OrdenCorreo): string {
     <table role="presentation" style="width:100%;border-collapse:collapse;margin-top:6px">
       ${totalRow("Productos", fmx(o.total))}
       ${filaEnvio}
+      ${o.envio?.factura && o.envio.factura.pedida ? totalRow("🧾 Pidió factura · IVA", fmx(Number(o.envio.factura.iva) || 0)) + (Number(o.envio.factura.recargo_tarjeta) > 0 ? totalRow("Comisión del IVA (tarjeta)", fmx(Number(o.envio.factura.recargo_tarjeta))) : "") : ""}
       ${o.mp_fee != null ? totalRow("Comisión de la pasarela", "− " + fmx(o.mp_fee)) : ""}
       ${o.mp_neto != null ? totalRow("Neto recibido", fmx(o.mp_neto), true) : ""}
     </table>

@@ -6,6 +6,8 @@ import { createAdminSupabase } from "../../lib/supabase";
 import { LOTES } from "../../lib/lotes";
 import { itemsDeCotizacion, loteFisicoOcupado, resolverItems } from "../../lib/cotItems";
 import CotizacionPago, { type CotData } from "./CotizacionPago";
+import { cargosFactura, facturaDisponible, facturaPedida, ligaFactura } from "../../lib/factura";
+import { SITE_URL } from "../../lib/site";
 
 // Cotización personal enviada por WhatsApp: NO debe indexarse.
 export const metadata: Metadata = {
@@ -39,6 +41,17 @@ export default async function CotizacionPorId({ params }: Params) {
   const subtotal = resuelto.subtotal;
   const descuento = Math.max(0, Math.round(Number(cot.descuento) || 0));
   const envioCosto = Math.max(0, Math.round(Number(cot.envio_costo) || 0));
+  // Factura (18-dic-2026): más IVA, y con tarjeta la comisión del banco sobre ese IVA.
+  const disponible = facturaDisponible();
+  const conFactura = facturaPedida(cot) && disponible;
+  const cargos = cargosFactura(subtotal - descuento + envioCosto);
+  const iva = conFactura ? cargos.iva : 0;
+  // Pagada: ¿ya tiene factura timbrada? (se guarda en la orden)
+  let facturaUuid: string | null = null;
+  if (cot.pagada && conFactura && cot.orden_id) {
+    const { data: o } = await sb.from("ordenes_web").select("envio").eq("id", cot.orden_id).maybeSingle();
+    facturaUuid = ((o?.envio as { factura?: { uuid?: string } } | null)?.factura?.uuid) ?? null;
+  }
 
   const c: CotData = {
     id: codigo,
@@ -67,7 +80,18 @@ export default async function CotizacionPorId({ params }: Params) {
     envioCosto,
     envioPaqueteria: cot.envio_paqueteria || "",
     envioDias: cot.envio_dias ?? null,
-    total: subtotal - descuento + envioCosto,
+    total: Math.round((subtotal - descuento + envioCosto + iva) * 100) / 100,
+    factura: {
+      disponible,
+      pedida: conFactura,
+      iva,
+      ivaSiPide: cargos.iva,
+      recargoTarjeta: conFactura ? cargos.recargoTarjeta : 0,
+      recargoSiPide: cargos.recargoTarjeta,
+      liga: cot.pagada && conFactura ? ligaFactura(SITE_URL, codigo) : null,
+      uuid: facturaUuid,
+      bloqueada: Boolean(cot.transferencia_aviso_en),
+    },
     ciudad: env.ciudad || "",
     estado: env.estado || "",
     cp: env.cp || "",
