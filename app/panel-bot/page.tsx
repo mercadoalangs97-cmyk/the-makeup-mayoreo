@@ -1433,7 +1433,15 @@ export default function PanelBot() {
             <tbody>
               {cots.map((c) => (
                 <tr key={c.id} className={c.sitio?.pagada ? "pagada" : c.cerrada ? "cerrada" : ""}>
-                  <td><a href={c.link || `/cotizacion/${c.id}`} target="_blank">{c.id}</a></td>
+                  <td><a href={c.link || `/cotizacion/${c.id}`} target="_blank">{c.id}</a>
+                    {/* Botón «💬 Chat» (Alan, 18-dic-2026): abre a la clienta en Chats; rojo si escribió y nadie le contesta. */}
+                    {c.canal_id && (() => {
+                      const cv = convs.find((x) => x.canal_id === c.canal_id);
+                      const sr = sinResponderDesde(cv);
+                      return <button className={"chat-cot" + (sr != null ? " espera" : "")} title={sr != null ? "Escribió y nadie le ha contestado" : "Abrir su conversación"}
+                        onClick={() => { setFiltroEtapa("todas"); setTab("chats"); setSel(c.canal_id); }}>💬 {sr != null ? `${cv?.estado === "escalada" ? "🔴 " : ""}${duracion(sr)}` : "Chat"}</button>;
+                    })()}
+                  </td>
                   <td>{c.canal_id ? <button className="link" onClick={() => { setTab("chats"); setSel(c.canal_id); }}>{c.sitio?.cliente_nombre || c.canal_id}</button> : <span>{c.sitio?.cliente_nombre || "—"} <small>(página)</small></span>}</td>
                   <td>{fmx(c.sitio?.total ?? c.total)}</td>
                   <td>{estadoCot(c.sitio)}</td>
@@ -1692,6 +1700,8 @@ const estilos = `
   .pb-cots { padding: 14px; overflow: auto; } .pb-cots table { border-collapse: collapse; width: 100%; background: #fff; font-size: 14px; }
   .pb-cots th, .pb-cots td { padding: 8px 10px; border-bottom: 1px solid #f2e0d8; text-align: left; } .pb-cots tr.pagada { background: #f0fbf3; } .pb-cots tr.cerrada { opacity: .6; }
   .pb-cots button.link { border: 0; background: none; color: #9e5550; text-decoration: underline; padding: 0; }
+  .pb-cots .chat-cot { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #e7f6ec; color: #166534; border: 1px solid #b7e3c4; white-space: nowrap; cursor: pointer; }
+  .pb-cots .chat-cot.espera { background: #fde8e8; color: #b91c1c; border-color: #f5b5b5; }
   .pb-modo .campana { font-size: 16px; padding: 5px 10px; position: relative; }
   .pb-modo .campana.alerta { background: #fee2e2; border-color: #e11d48; animation: pb-late 1.6s ease-in-out infinite; }
   @keyframes pb-late { 0%, 100% { transform: rotate(0); } 10% { transform: rotate(-14deg); } 20% { transform: rotate(12deg); } 30% { transform: rotate(-8deg); } 40% { transform: rotate(0); } }
@@ -1896,6 +1906,7 @@ const estilos = `
     .pb-cots th, .pb-cots td { white-space: nowrap; padding: 10px; }
     .pb-cots tr:not(.ficha) > td:first-child, .pb-cots th:first-child { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #f2e0d8; }
     .pb-cots tr.pagada > td:first-child { background: #f0fbf3; }
+    .pb-cots .chat-cot { display: flex; margin: 6px 0 0; min-height: 36px; padding: 6px 12px; font-size: 13.5px; border-radius: 10px; }
     .pb-cots tr.ficha > td { white-space: normal; }
     /* La ficha abierta ocupa lo que se ve de la pantalla (no lo ancho de la tabla) y no se va al deslizar. */
     .pb-ficha-cli { flex-direction: column; gap: 10px; position: sticky; left: 10px; width: calc(100vw - 64px); } .pb-ficha-cli .acc { flex-wrap: wrap; }
