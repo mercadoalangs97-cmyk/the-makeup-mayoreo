@@ -2,7 +2,7 @@
 import { LOTES } from "@/app/lib/lotes";
 import LinkOpinion from "./LinkOpinion";
 import { AvisosCelular, pushActivo } from "./AvisosCelular";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // Panel del bot vendedor: conversaciones de WhatsApp y Telegram, propuestas
@@ -14,7 +14,7 @@ type Conv = {
   lote_id: string | null; ultimo_cliente_en: string | null; ultimo_bot_en: string | null; resumen: Record<string, unknown> | null;
   etapa?: string; compras?: number; total_compras?: number; origen?: string | null; creada?: string;
   // CRM (26-oct-2026)
-  ultima_compra?: number | null; monto?: number | null; pagada?: boolean; apartado?: number; escalada_en?: string | null; motivo_escalacion?: string | null; aviso_abierto?: string | null; plantillas_pendientes?: string[];
+  monto?: number | null; pagada?: boolean; apartado?: number; motivo_escalacion?: string | null; aviso_abierto?: string | null; plantillas_pendientes?: string[];
   etiquetas?: string[] | null;
   // Spam (sql/03 del bot; sin la columna vale resumen.ignoradaEn).
   ignorada?: boolean | null;
@@ -282,12 +282,42 @@ const hora = (iso: string) => new Date(iso).toLocaleString("es-MX", { timeZone: 
 const canalIcono = (c: string) => (c.startsWith("wa:") ? "🟢" : "🔵");
 const estadoCot = (s: Cot["sitio"]) => !s ? "?" : s.pagada ? "PAGADA" : s.transferencia_aviso_en ? "dice que transfirió" : Number(s.apartado_monto) > 0 ? "apartada" : s.pago_click_en ? "le dio a pagar" : (s.vistas ?? 0) ? `vista ${s.vistas}×` : "sin abrir";
 
+// Los formateadores se crean una vez: con toLocale…String se armaba uno por mensaje en cada redibujo.
+const FMT_DIA = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", weekday: "long", day: "numeric", month: "long" });
+const FMT_HORA = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit" });
+const diaDe = (iso: string) => FMT_DIA.format(new Date(iso));
+const horaDe = (iso: string) => FMT_HORA.format(new Date(iso));
+
+/** Un mensaje del chat. memo: escribir en la caja ya no vuelve a dibujar los 150 mensajes del hilo. */
+const Mensaje = memo(function Mensaje({ m, dia, nombre, borrable, borrar }: { m: Msg; dia: string; nombre: string; borrable: boolean; borrar: (extId: string) => void }) {
+  const cab = dia ? <div className="pb-dia">{dia[0].toUpperCase() + dia.slice(1)}</div> : null;
+  if (m.tipo === "evento") return <div className="pb-grupo">{cab}<div className="pb-evento">{m.texto} · {horaDe(m.creado)}</div></div>;
+  const autor = m.direccion === "in" ? nombre : m.media?.autor || (m.por === "alan" ? "Equipo" : m.por === "bot" ? "Bot" : m.por);
+  return (
+    <div className="pb-grupo">
+      {cab}
+      <div className={"pb-msg " + (m.direccion === "in" ? "in" : m.por === "alan" ? "alan" : m.por === "sistema" ? "sis" : "bot")}>
+        {m.tipo === "fotos" && m.media?.lote_id !== "panel" && <div className="tag">📷 fotos del {m.media?.lote_id}</div>}
+        {m.media?.url && <img className="foto" src={m.media.url} alt="" loading="lazy" decoding="async" />}
+        {m.media?.doc_url && <a className="tag" href={m.media.doc_url} target="_blank" rel="noreferrer">📄 {m.media.doc_nombre || "Abrir PDF"}</a>}
+        {m.tipo === "photo" && !m.media?.url && <div className="tag">📎 foto de la clienta</div>}
+        {!(m.media?.doc_url && m.texto === `📄 ${m.media.doc_nombre}`) && <div className="txt">{m.texto}</div>}
+        <div className="meta">{autor} · {horaDe(m.creado)}
+          {borrable && <button className="borrar" title="Borrar para la clienta (solo Telegram)" onClick={() => borrar(m.ext_id!)}>🗑</button>}
+        </div>
+      </div>
+    </div>
+  );
+});
+
 export default function PanelBot() {
   const sb = useMemo<SupabaseClient | null>(() => {
     const u = process.env.NEXT_PUBLIC_SUPABASE_URL, k = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     return u && k ? createClient(u, k, { auth: { persistSession: true, storageKey: "panel-bot-auth" } }) : null;
   }, []);
   const [token, setToken] = useState<string | null>(null);
+  // Mientras se revisa la sesión guardada (a veces hay que renovarla) no se enseña el acceso: se pinta lo último que viste.
+  const [revisando, setRevisando] = useState(true);
   const [email, setEmail] = useState(""); const [pass, setPass] = useState(""); const [errLogin, setErrLogin] = useState("");
   const [tab, setTab] = useState<"embudo" | "chats" | "clientas" | "lotes" | "cots" | "ajustes">("embudo");
   // Celular (17-dic-2026): hoja de "Más" de la barra de abajo.
@@ -346,7 +376,7 @@ export default function PanelBot() {
   const selRef = useRef<string | null>(null);
   const [ficha, setFicha] = useState<Partial<Record<CampoFicha, string>>>({}); const fichaBase = useRef<Partial<Record<CampoFicha, string>>>({}); const [fichaSucia, setFichaSucia] = useState(false);
   const [verFicha, setVerFicha] = useState(false);
-  const [, setTic] = useState(0);
+  const [tic, setTic] = useState(0);
   const [lotes, setLotes] = useState<Lote[]>([]); const [cots, setCots] = useState<Cot[]>([]);
   const [texto, setTexto] = useState(""); const [ocupado, setOcupado] = useState(false); const [aviso, setAviso] = useState("");
   const [filtro, setFiltro] = useState("");
@@ -357,13 +387,14 @@ export default function PanelBot() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!sb) return;
-    sb.auth.getSession().then(({ data }) => setToken(data.session?.access_token ?? null));
+    if (!sb) { setRevisando(false); return; }
+    sb.auth.getSession().then(({ data }) => setToken(data.session?.access_token ?? null)).catch(() => {}).finally(() => setRevisando(false));
     const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setToken(s?.access_token ?? null));
     return () => sub.subscription.unsubscribe();
   }, [sb]);
 
   const api = useCallback(async (q: string, extra = "") => {
+    if (!token) throw new Error("Sin sesión todavía"); // con la sesión lista se vuelve a pedir solo
     const r = await fetch(`/api/bot/panel?q=${q}${extra}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
     if (r.status === 401) { setToken(null); throw new Error("Sesión expirada"); }
     return r.json();
@@ -435,6 +466,12 @@ export default function PanelBot() {
       if (selRef.current === canal) setHilo(h);
     } catch { /* idem */ } finally { enVuelo.current.delete(canal); }
   }, [api, guardarCache]);
+  const borrarMsg = useCallback(async (extId: string) => {
+    const canal = selRef.current;
+    if (!canal || !window.confirm("¿Borrar este mensaje del chat de la clienta?")) return;
+    const d = await accion({ accion: "borrar", canalId: canal, extId });
+    if (d?.ok) cargarHilo(canal);
+  }, [accion, cargarHilo]);
   /** Precarga un chat (al pasar el mouse o tocarlo) para que abra al instante. */
   const precargar = useCallback((canal: string) => { if (!hilosRef.current.has(canal) && !enVuelo.current.has(canal)) cargarHilo(canal); }, [cargarHilo]);
   const cargarLotes = useCallback(async () => { try { setLotes((await api("lotes")).lotes || []); } catch { /* idem */ } }, [api]);
@@ -442,10 +479,12 @@ export default function PanelBot() {
   const cargarClientas = useCallback(async () => { try { setClientas((await api("clientes")).clientes || []); } catch { /* idem */ } }, [api]);
   const cargarConfig = useCallback(async () => { try { const d = await api("config"); if (!d.error) setConfig(d); } catch { /* idem */ } }, [api]);
 
-  // Con sesión: lo último que viste se pinta YA (la lista y los chats que tenías abiertos) y luego se refresca.
+  // Lo último que viste se pinta YA (la lista y los chats que tenías abiertos), sin esperar a que la sesión se renueve,
+  // y luego se refresca. Solo si en este navegador hay sesión guardada.
   const hidratado = useRef(false);
   useEffect(() => {
-    if (!token || hidratado.current) return;
+    if (hidratado.current) return;
+    if (!token) { try { if (!localStorage.getItem("panel-bot-auth")) return; } catch { return; } }
     hidratado.current = true;
     const c = leerCache();
     if (!c) return;
@@ -457,7 +496,10 @@ export default function PanelBot() {
   // Carga inicial (una vez por sesión, no en cada cambio de chat como antes).
   useEffect(() => {
     if (!token) return;
-    cargarLista(); cargarLotes(); cargarCots(); cargarConfig();
+    cargarLista(); cargarConfig();
+    // Lotes y cotizaciones no salen en Chats ni en el Embudo: se adelantan cuando lo demás ya cargó.
+    const t = setTimeout(() => { cargarLotes(); cargarCots(); }, 3000);
+    return () => clearTimeout(t);
   }, [token, cargarLista, cargarLotes, cargarCots, cargarConfig]);
   // Al cambiar de chat se cierran el mensaje de reactivar y el selector de plantillas.
   useEffect(() => { setReactivarTxt(null); setPlantillaSel(null); setProg(null); }, [sel]);
@@ -516,10 +558,10 @@ export default function PanelBot() {
   // Al tener la lista por primera vez, se precargan los chats que más probablemente vas a abrir.
   const precargados = useRef(false);
   useEffect(() => {
-    if (precargados.current || !convs.length) return;
+    if (!token || precargados.current || !convs.length) return;
     precargados.current = true;
     convs.filter((c) => sinResponderDesde(c) != null || c.estado === "escalada").concat(convs).slice(0, 4).forEach((c) => precargar(c.canal_id));
-  }, [convs, precargar]);
+  }, [token, convs, precargar]);
   useEffect(() => {
     const v = leerVisto();
     setVisto(v);
@@ -528,7 +570,6 @@ export default function PanelBot() {
   }, []);
   // Al tocar un aviso push se abre /panel-bot#c=<canal>: se va directo a ese chat.
   useEffect(() => {
-    if (!token) return;
     const abrir = () => {
       const m = /^#c=(.+)$/.exec(window.location.hash);
       if (!m) return;
@@ -538,7 +579,7 @@ export default function PanelBot() {
     abrir();
     window.addEventListener("hashchange", abrir);
     return () => window.removeEventListener("hashchange", abrir);
-  }, [token]);
+  }, []);
   useEffect(() => {
     // Primera vez en este dispositivo: lo que ya existía no cuenta como "sin leer".
     if (!convs.length) return;
@@ -854,10 +895,45 @@ export default function PanelBot() {
     return [...l].sort((a, b) => v(b) - v(a));
   }, [clientas, filtro, segVer, ordenCli]);
   const pendsDe = (canal: string) => pends.filter((p) => p.canal_id === canal);
+  // La lista se dibuja solo cuando algo suyo cambia: antes se rehacía completa con cada letra que escribías.
+  const filas = useMemo(() => tab !== "chats" ? null : lista.slice(0, limiteLista).map((c) => {
+      const et = ETAPAS[c.etapa || "contacto"] || ETAPAS.contacto;
+      const nuevo = sinLeer(c);
+      const sr = sinResponderDesde(c);
+      const qv = quedaVentana(c);
+      return (
+        <button key={c.canal_id} className={"pb-conv" + (sel === c.canal_id ? " sel" : "") + (c.estado !== "bot" ? " " + c.estado : "") + (nuevo ? " nuevo" : "") + (sr != null ? " sinresp" : "")} style={{ borderLeftColor: c.estado === "escalada" ? "#e0a000" : et.c }} onClick={() => setSel(c.canal_id)} onMouseEnter={() => precargar(c.canal_id)} onTouchStart={() => precargar(c.canal_id)}>
+          <div className="l1">{nuevo && <span className="punto" />}{canalIcono(c.canal_id)} <b>{c.nombre || "Sin nombre"}</b> {sr != null && <span className="campanita" title="Te escribió y nadie le ha contestado">🔔 {duracion(sr)}</span>}<span className="hace">{hace(c.ultimo_cliente_en)}</span></div>
+          <div className="l2">
+            <span className="etq" style={{ background: et.c }}>{et.t}</span>
+            {c.estado === "escalada" && <span className="etq" style={{ background: "#e0a000" }}>EN TU CONTROL</span>}
+            {Boolean(c.plantillas_pendientes?.length) && <span className="etq" style={{ background: "#7c3aed" }} title="Toca mandarle una plantilla: ábrelo y dale Mandar o descártala">📨 {c.plantillas_pendientes!.length === 1 ? "plantilla" : `${c.plantillas_pendientes!.length} plantillas`}</span>}
+            {c.aviso_abierto && <span className="etq" style={{ background: "#b45309" }} title="El bot avisó al equipo y sigue atendiendo">🔔 {c.aviso_abierto}</span>}
+            {c.estado === "pausada" && <span className="etq" style={{ background: "#6b7280" }}>pausada</span>}
+            {(c.compras ?? 0) > 0 && <span className="etq" style={{ background: "#16a34a" }}>🛍 {c.compras} · {fmx(c.total_compras)}</span>}
+            {(c.etiquetas || []).map((id) => { const t = etiquetaDe(id); return t ? <span key={id} className="etq" style={{ background: t.color }}>{t.nombre}</span> : null; })}
+            {" "}{c.telefono || c.canal_id}{c.cotizacion_id ? ` · ${c.cotizacion_id}` : ""}{c.lote_id ? ` · ${c.lote_id}` : ""}
+            {pendsDe(c.canal_id).length ? ` · ⏳ ${pendsDe(c.canal_id).length} por aprobar` : ""}
+            {qv != null && qv > 0 && qv < 6 * 3600_000 && (c.etapa === "cotizada" || c.etapa === "apartada" || c.estado === "escalada") ? <span className="etq" style={{ background: "#b45309" }}>⏳ ventana cierra en {duracion(qv)}</span> : null}
+          </div>
+        </button>
+      );
+    }),
+    // tic: los «hace X min» se recalculan cada 30 s
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tab, lista, limiteLista, sel, sinLeer, pends, config, precargar, tic]);
   const qvSel = quedaVentana(hilo?.conversacion);
   const cerradaSel = qvSel != null && qvSel <= 0;
 
-  if (!token) {
+  if (!token && revisando && !convs.length) {
+    return (
+      <main className="pb">
+        <div className="pb-esqueleto" role="status" aria-label="Cargando"><span /><span /><span /><span /></div>
+        <style jsx global>{estilos}</style>
+      </main>
+    );
+  }
+  if (!token && !revisando) {
     return (
       <main className="pb-login">
         <form onSubmit={entrar} className="pb-card">
@@ -938,29 +1014,7 @@ export default function PanelBot() {
                 return <button key={f} title={ETAPAS[f]?.ayuda} className={"chip" + (filtroEtapa === f ? " on" : "")} style={col ? { borderColor: col, ...(filtroEtapa === f ? { background: col, color: "#fff" } : { color: col }) } : undefined} onClick={() => setFiltroEtapa(f)}>{ETAPAS[f]?.t || f} {n}</button>;
               })}
             </div>
-            {lista.slice(0, limiteLista).map((c) => {
-              const et = ETAPAS[c.etapa || "contacto"] || ETAPAS.contacto;
-              const nuevo = sinLeer(c);
-              const sr = sinResponderDesde(c);
-              const qv = quedaVentana(c);
-              return (
-                <button key={c.canal_id} className={"pb-conv" + (sel === c.canal_id ? " sel" : "") + (c.estado !== "bot" ? " " + c.estado : "") + (nuevo ? " nuevo" : "") + (sr != null ? " sinresp" : "")} style={{ borderLeftColor: c.estado === "escalada" ? "#e0a000" : et.c }} onClick={() => setSel(c.canal_id)} onMouseEnter={() => precargar(c.canal_id)} onTouchStart={() => precargar(c.canal_id)}>
-                  <div className="l1">{nuevo && <span className="punto" />}{canalIcono(c.canal_id)} <b>{c.nombre || "Sin nombre"}</b> {sr != null && <span className="campanita" title="Te escribió y nadie le ha contestado">🔔 {duracion(sr)}</span>}<span className="hace">{hace(c.ultimo_cliente_en)}</span></div>
-                  <div className="l2">
-                    <span className="etq" style={{ background: et.c }}>{et.t}</span>
-                    {c.estado === "escalada" && <span className="etq" style={{ background: "#e0a000" }}>EN TU CONTROL</span>}
-                    {Boolean(c.plantillas_pendientes?.length) && <span className="etq" style={{ background: "#7c3aed" }} title="Toca mandarle una plantilla: ábrelo y dale Mandar o descártala">📨 {c.plantillas_pendientes!.length === 1 ? "plantilla" : `${c.plantillas_pendientes!.length} plantillas`}</span>}
-                    {c.aviso_abierto && <span className="etq" style={{ background: "#b45309" }} title="El bot avisó al equipo y sigue atendiendo">🔔 {c.aviso_abierto}</span>}
-                    {c.estado === "pausada" && <span className="etq" style={{ background: "#6b7280" }}>pausada</span>}
-                    {(c.compras ?? 0) > 0 && <span className="etq" style={{ background: "#16a34a" }}>🛍 {c.compras} · {fmx(c.total_compras)}</span>}
-                    {(c.etiquetas || []).map((id) => { const t = etiquetaDe(id); return t ? <span key={id} className="etq" style={{ background: t.color }}>{t.nombre}</span> : null; })}
-                    {" "}{c.telefono || c.canal_id}{c.cotizacion_id ? ` · ${c.cotizacion_id}` : ""}{c.lote_id ? ` · ${c.lote_id}` : ""}
-                    {pendsDe(c.canal_id).length ? ` · ⏳ ${pendsDe(c.canal_id).length} por aprobar` : ""}
-                    {qv != null && qv > 0 && qv < 6 * 3600_000 && (c.etapa === "cotizada" || c.etapa === "apartada" || c.estado === "escalada") ? <span className="etq" style={{ background: "#b45309" }}>⏳ ventana cierra en {duracion(qv)}</span> : null}
-                  </div>
-                </button>
-              );
-            })}
+            {filas}
             {lista.length > limiteLista && <button className="pb-mas-lista" onClick={() => setLimiteLista((x) => x + 100)}>Mostrar {Math.min(100, lista.length - limiteLista)} más ({lista.length - limiteLista} restantes)</button>}
             {!lista.length && <p className="pb-vacio">Sin conversaciones todavía.</p>}
           </aside>
@@ -1083,33 +1137,11 @@ export default function PanelBot() {
                   <div className="pb-msgs" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); adjuntar(e.dataTransfer.files?.[0]); }}>
                     {hilo.cargando && !hilo.mensajes.length && <p className="pb-vacio">Cargando mensajes…</p>}
                     {hilo.mensajes.map((m) => {
-                      const dia = new Date(m.creado).toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", weekday: "long", day: "numeric", month: "long" });
-                      const cab = dia !== diaPrevio ? <div className="pb-dia">{dia[0].toUpperCase() + dia.slice(1)}</div> : null;
+                      const dia = diaDe(m.creado);
+                      const cab = dia !== diaPrevio ? dia : "";
                       diaPrevio = dia;
-                      const autor = m.direccion === "in" ? (cv?.nombre || "clienta") : m.media?.autor || (m.por === "alan" ? "Equipo" : m.por === "bot" ? "Bot" : m.por);
-                      if (m.tipo === "evento") return (
-                        <div key={m.id} className="pb-grupo">
-                          {cab}
-                          <div className="pb-evento">{m.texto} · {new Date(m.creado).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit" })}</div>
-                        </div>
-                      );
-                      return (
-                        <div key={m.id} className="pb-grupo">
-                          {cab}
-                          <div className={"pb-msg " + (m.direccion === "in" ? "in" : m.por === "alan" ? "alan" : m.por === "sistema" ? "sis" : "bot")}>
-                            {m.tipo === "fotos" && m.media?.lote_id !== "panel" && <div className="tag">📷 fotos del {m.media?.lote_id}</div>}
-                            {m.media?.url && <img className="foto" src={m.media.url} alt="" loading="lazy" />}
-                            {m.media?.doc_url && <a className="tag" href={m.media.doc_url} target="_blank" rel="noreferrer">📄 {m.media.doc_nombre || "Abrir PDF"}</a>}
-                            {m.tipo === "photo" && !m.media?.url && <div className="tag">📎 foto de la clienta</div>}
-                            {!(m.media?.doc_url && m.texto === `📄 ${m.media.doc_nombre}`) && <div className="txt">{m.texto}</div>}
-                            <div className="meta">{autor} · {new Date(m.creado).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit" })}
-                              {m.direccion === "out" && m.ext_id && sel?.startsWith("tg:") && Date.now() - Date.parse(m.creado) < 47 * 3600_000 && m.texto !== "[mensaje borrado]" && (
-                                <button className="borrar" title="Borrar para la clienta (solo Telegram)" onClick={async () => { if (window.confirm("¿Borrar este mensaje del chat de la clienta?")) { const d = await accion({ accion: "borrar", canalId: sel, extId: m.ext_id }); if (d?.ok) cargarHilo(sel); } }}>🗑</button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
+                      return <Mensaje key={m.id} m={m} dia={cab} nombre={cv?.nombre || "clienta"}
+                        borrable={Boolean(m.direccion === "out" && m.ext_id && sel?.startsWith("tg:") && Date.now() - Date.parse(m.creado) < 47 * 3600_000 && m.texto !== "[mensaje borrado]")} borrar={borrarMsg} />;
                     })}
                     {pendsDe(sel).map((p) => (
                       <div key={"p" + p.id} className="pb-msg pend">
@@ -1269,7 +1301,7 @@ export default function PanelBot() {
 
       {tab === "embudo" && (
         <section className="pb-embudo">
-          <AvisosCelular token={token} alCambiar={alCambiarPush} />
+          <AvisosCelular token={token ?? ""} alCambiar={alCambiarPush} />
           {kpis && (
             <div className="pb-kpis">
               <div><b>{kpis.conversaciones}</b><span>conversaciones</span></div>
@@ -1481,7 +1513,7 @@ export default function PanelBot() {
         <div className="pb-hoja-fondo" onClick={() => setMasMovil(false)}>
           <div className="pb-hoja" role="dialog" aria-label="Más secciones" onClick={(e) => e.stopPropagation()}>
             <div className="asa" aria-hidden />
-            <AvisosCelular token={token} compacto alCambiar={alCambiarPush} />
+            <AvisosCelular token={token ?? ""} compacto alCambiar={alCambiarPush} />
             <div className="rejilla">
               <button type="button" className={tab === "lotes" ? "on" : ""} onClick={() => { setMasMovil(false); setTab("lotes"); cargarLotes(); }}><span className="ico" aria-hidden>🎁</span>Lotes</button>
               <button type="button" className={tab === "ajustes" ? "on" : ""} onClick={() => { setMasMovil(false); setTab("ajustes"); cargarConfig(); }}><span className="ico" aria-hidden>⚙️</span>Ajustes</button>
@@ -1876,7 +1908,9 @@ const estilos = `
     .pb-conv .l1 { font-size: 15px; } .pb-conv .l1 b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .pb-conv .l2 { gap: 5px; } .pb-conv .etq { font-size: 11.5px; padding: 2px 8px; }
     /* Conversación abierta: a pantalla completa, tapa la barra de abajo (como WhatsApp). */
-    .pb-chats.con-hilo .pb-hilo { position: fixed; inset: 0; z-index: 30; background: #faf6f0; height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    .pb-chats.con-hilo .pb-hilo { position: fixed; inset: 0; z-index: 30; background: #faf6f0; height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), 22px)); }
+    /* ↑ La orilla de abajo es del gesto de salir del iPhone y del Android: los botones van arriba de ella (Alan,
+       21-dic-2026). Con mínimo fijo porque sin viewport-fit=cover el teléfono reporta 0. */
     .pb-hilo-top { position: relative; flex-wrap: wrap; align-items: flex-start; }
     .pb-hilo-top > div:not(.acciones) { flex: 1 1 0; min-width: 0; } /* la flecha y el nombre en el mismo renglón */
     .pb-hilo-top > div:not(.acciones) > b { font-size: 16px; }
@@ -1886,10 +1920,14 @@ const estilos = `
     .pb-hilo-top .acciones > * { flex: none; }
     .pb-hilo-top .acciones button, .pb-mas summary { min-height: 36px; font-size: 13px !important; padding: 6px 10px !important; }
     .pb-mas > div, .pb-menu > div { position: fixed; top: auto; left: 8px; right: 8px; min-width: 0; }
+    /* minmax(0,…): con la columna en automático medía lo que la tira de respuestas rápidas (580px) y «Enviar»
+       quedaba fuera de la pantalla, a la derecha. */
+    .pb-chats, .pb-chats.con-hilo, .pb-hilo, .pb-bandas, .pb-msgs { grid-template-columns: minmax(0, 1fr); }
+    .pb-msg, .pb-evento { overflow-wrap: anywhere; }
     .pb-msgs { padding: 10px; }
     .pb-escribir { padding: 8px 10px; }
     .pb-escribir textarea { font-size: 16px; }
-    .pb-lado { z-index: 35; width: 100%; }
+    .pb-lado { z-index: 35; width: 100%; padding-bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), 22px)); }
     .pb-msg .foto { max-width: 100%; }
 
     /* Embudo: KPIs en dos columnas y las columnas como carrusel. */
@@ -1919,6 +1957,10 @@ const estilos = `
     .pb-lote .btns button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
     .pb-nuevo .foto { width: 100%; height: 180px; }
   }
+  .pb-esqueleto { display: grid; gap: 10px; padding: 12px; max-width: 860px; }
+  .pb-esqueleto span { height: 72px; border-radius: 12px; background: #f2e0d8; animation: pb-late 1s ease-in-out infinite alternate; }
+  @keyframes pb-late { from { opacity: .45; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .pb-esqueleto span { animation: none; } }
   @keyframes pb-aparece { from { opacity: 0; } }
   @keyframes pb-sube { from { transform: translateY(40px); opacity: .4; } }
 `;

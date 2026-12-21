@@ -198,16 +198,17 @@ export async function GET(req: Request) {
       const desde = new Date(dias ? Date.now() - dias * 86400_000 : 0).toISOString();
       // "¿Cambió algo?" (28-oct-2026): el panel pregunta cada 10 s; antes bajaba la lista entera (~130 KB)
       // aunque nada hubiera cambiado. La marca junta lo último de cada fuente; si es la misma, no se manda nada.
-      const [{ data: mc }, { data: mp }, { data: mo }, { data: mt }, { data: ma }] = await Promise.all([
+      const previa = url.searchParams.get("marca");
+      const pedirMarca = () => Promise.all([
         sb.from("mk_conversaciones").select("actualizada").order("actualizada", { ascending: false }).limit(1),
         sb.from("mk_pendientes").select("id").order("id", { ascending: false }).limit(1),
         sb.from("ordenes_web").select("fecha_pago").not("fecha_pago", "is", null).order("fecha_pago", { ascending: false }).limit(1),
         sb.from("cotizaciones").select("transferencia_aviso_en").not("transferencia_aviso_en", "is", null).order("transferencia_aviso_en", { ascending: false }).limit(1),
         sb.from("cotizaciones").select("apartado_en").not("apartado_en", "is", null).order("apartado_en", { ascending: false }).limit(1),
+        sb.from("mk_pendientes").select("id", { count: "exact", head: true }),
       ]);
-      const { count: nPend } = await sb.from("mk_pendientes").select("id", { count: "exact", head: true });
-      const marca = [dias, mc?.[0]?.actualizada, mp?.[0]?.id, nPend, mo?.[0]?.fecha_pago, mt?.[0]?.transferencia_aviso_en, ma?.[0]?.apartado_en].join("|");
-      if (url.searchParams.get("marca") === marca) return j({ sinCambios: true, marca });
+      const armarMarca = ([{ data: mc }, { data: mp }, { data: mo }, { data: mt }, { data: ma }, { count: nPend }]: Awaited<ReturnType<typeof pedirMarca>>) =>
+        [dias, mc?.[0]?.actualizada, mp?.[0]?.id, nPend, mo?.[0]?.fecha_pago, mt?.[0]?.transferencia_aviso_en, ma?.[0]?.apartado_en].join("|");
       // `etiquetas` es de sql/02 del bot: si todavía no se corre, se lee sin ella.
       const campos = "canal_id,canal,nombre,telefono,estado,cotizacion_id,lote_id,ultimo_cliente_en,ultimo_bot_en,origen,creada,resumen->noInteresadaEn,resumen->pidioTiempo,resumen->interes,resumen->escalacion,resumen->comprobante,resumen->plantillasSugeridas";
       type FilaConv = { canal_id: string; canal: string; nombre: string | null; telefono: string | null; estado: string; cotizacion_id: string | null; lote_id: string | null; ultimo_cliente_en: string | null; ultimo_bot_en: string | null; origen: string | null; creada: string | null; noInteresadaEn: unknown; pidioTiempo: unknown; interes: unknown; escalacion: unknown; comprobante: unknown; etiquetas?: string[] | null };
@@ -217,18 +218,26 @@ export async function GET(req: Request) {
         const q2 = await sb.from("mk_conversaciones").select(campos).gte("actualizada", desde).order("ultimo_cliente_en", { ascending: false, nullsFirst: false }).limit(dias ? 500 : 1000);
         return { data: q2.data as unknown as FilaConv[] | null };
       };
-      const [{ data: conv }, { data: pend }, { data: modo }] = await Promise.all([
+      const pedirLista = () => Promise.all([
         leerConvs(),
         sb.from("mk_pendientes").select("id,canal_id,texto,adjunto,creado").order("id"),
         sb.from("mk_config").select("valor").eq("clave", "modo").maybeSingle(),
       ]);
+      // Sin marca previa (al abrir) la lista se necesita sí o sí: todo sale a la vez en vez de en fila (21-dic-2026).
+      const comprasP = previa ? null : comprasPorTelefono(sb);
+      comprasP?.catch(() => {});
+      const adelantada = previa ? null : pedirLista();
+      adelantada?.catch(() => {});
+      const marca = armarMarca(await pedirMarca());
+      if (previa === marca) return j({ sinCambios: true, marca });
+      const [{ data: conv }, { data: pend }, { data: modo }] = await (adelantada ?? pedirLista());
       const lista = conv || [];
       const ids = lista.map((c) => c.cotizacion_id).filter(Boolean) as string[];
       // Última acción del equipo en las escaladas: escribirle (por=alan), tomar el control o marcarla atendida.
       const escaladas = lista.filter((c) => c.estado === "escalada").map((c) => c.canal_id);
       const [{ data: cots }, compras, { data: acciones }] = await Promise.all([
         ids.length ? sb.from("cotizaciones").select("id,pagada,apartado_monto,apartado_pago_id,transferencia_aviso_en,total,creada_en").in("id", ids) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-        comprasPorTelefono(sb),
+        comprasP ?? comprasPorTelefono(sb),
         escaladas.length
           ? sb.from("mk_mensajes").select("canal_id,creado,por,tipo,texto").in("canal_id", escaladas).or("por.eq.alan,tipo.eq.evento").gte("creado", desde).order("creado", { ascending: false }).limit(1500)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
@@ -244,15 +253,14 @@ export async function GET(req: Request) {
         const cot = c.cotizacion_id ? cotPorId.get(String(c.cotizacion_id)) || null : null;
         const etapa = etapaDe(c, cot, cp?.n ?? 0, ultimaAccion.get(c.canal_id) || null, cp?.ultima ?? 0);
         // Sin el resumen completo en la lista: solo lo que la tarjeta usa.
-        const { escalacion, comprobante, plantillasSugeridas, ...resto } = c as Record<string, unknown> & { canal_id: string; creada?: string | null; cotizacion_id?: string | null };
-        void comprobante;
+        const { escalacion, comprobante, plantillasSugeridas, noInteresadaEn, pidioTiempo, interes, ...resto } = c as Record<string, unknown> & { canal_id: string; creada?: string | null; cotizacion_id?: string | null };
+        void comprobante; void noInteresadaEn; void pidioTiempo; void interes; // solo sirven para calcular la etapa
         return {
           ...resto, etapa,
-          compras: cp?.n ?? 0, total_compras: cp?.total ?? 0, ultima_compra: cp?.ultima ?? null,
+          compras: cp?.n ?? 0, total_compras: cp?.total ?? 0,
           monto: cot ? Number(cot.total) || 0 : null, pagada: Boolean(cot?.pagada), apartado: Number(cot?.apartado_monto) || 0,
           // (17-dic-2026) Plantillas que ya no salen solas: el equipo las manda con botón.
           plantillas_pendientes: Array.isArray(plantillasSugeridas) ? (plantillasSugeridas as { clave: string }[]).map((x) => x.clave) : [],
-          escalada_en: (escalacion as { fecha?: string } | null)?.fecha ?? null,
           motivo_escalacion: (escalacion as { motivo?: string } | null)?.motivo ?? null,
           // Aviso abierto con el bot atendiendo (no es escalada). Los proveedores no cuentan: no hay clienta esperando.
           aviso_abierto: c.estado === "bot" && (escalacion as { abierta?: boolean; motivo?: string } | null)?.abierta && (escalacion as { motivo?: string }).motivo !== "no-clienta" ? (escalacion as { motivo?: string }).motivo ?? null : null,
@@ -277,11 +285,24 @@ export async function GET(req: Request) {
     if (q === "mensajes") {
       const canal = url.searchParams.get("canal") || "";
       if (!canal) return j({ error: "Falta canal" }, 400);
-      // Ronda 1 (en paralelo): mensajes, conversación, cotizaciones del bot y compras (en caché).
-      const [{ data: msgs }, { data: conv }, { data: cbs }, compras, { data: progCfg }] = await Promise.all([
+      // Todo sale a la vez; solo lo que depende de la conversación (cotizaciones del sitio, lote, ficha) espera a ella,
+      // sin esperar también a los mensajes.
+      const convP = sb.from("mk_conversaciones").select("*").eq("canal_id", canal).maybeSingle();
+      const cbsP = sb.from("mk_cotizaciones").select("id,lote_id,total,link,creada,seguimientos,cerrada").eq("canal_id", canal).order("creada", { ascending: false }).limit(10);
+      const dependen = async () => {
+        const [{ data: conv }, { data: cbs }] = await Promise.all([convP, cbsP]);
+        const t = tel10(conv?.telefono);
+        const idsCot = [...new Set([...(cbs || []).map((c) => c.id), ...(conv?.cotizacion_id ? [conv.cotizacion_id] : [])])];
+        const [{ data: sitioCots }, { data: lote }, { data: fichas }] = await Promise.all([
+          idsCot.length ? sb.from("cotizaciones").select("id,total,vistas,pago_click_en,pagada,orden_id,transferencia_aviso_en,apartado_monto,apartado_pago_id,envio_paqueteria,cliente_nombre").in("id", idsCot) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+          conv?.lote_id ? sb.from("mk_lotes").select("id,nombre,piezas,precio,estado,fotos,apartado_hasta").eq("id", conv.lote_id).maybeSingle() : Promise.resolve({ data: null }),
+          sb.from("mk_clientes").select("clave,nombre,telefono,email,calle,numero,colonia,cp,municipio,estado,referencias,notas,actualizada").or(`clave.eq.${t || "x"},clave.eq.${canal}`).limit(2),
+        ]);
+        return { conv, cbs, t, sitioCots, lote, fichas };
+      };
+      const [{ data: msgs }, { conv, cbs, t, sitioCots, lote, fichas }, compras, { data: progCfg }] = await Promise.all([
         sb.from("mk_mensajes").select("id,direccion,tipo,texto,media,por,creado,ext_id").eq("canal_id", canal).order("creado", { ascending: false }).limit(150),
-        sb.from("mk_conversaciones").select("*").eq("canal_id", canal).maybeSingle(),
-        sb.from("mk_cotizaciones").select("id,lote_id,total,link,creada,seguimientos,cerrada").eq("canal_id", canal).order("creada", { ascending: false }).limit(10),
+        dependen(),
         comprasPorTelefono(sb),
         // (Bloque 2) Mensajes programados por el equipo: viven en mk_config.programados (los manda el bot).
         sb.from("mk_config").select("valor").eq("clave", "programados").maybeSingle(),
@@ -291,14 +312,6 @@ export async function GET(req: Request) {
         .filter((p) => p.canalId === canal && (p.estado === "pendiente" || Date.now() - Date.parse(p.hecho || p.en) < 3 * 86400_000))
         .sort((a, b) => a.en.localeCompare(b.en))
         .slice(-10);
-      // Ronda 2 (en paralelo): lo que depende de la conversación.
-      const t = tel10(conv?.telefono);
-      const idsCot = [...new Set([...(cbs || []).map((c) => c.id), ...(conv?.cotizacion_id ? [conv.cotizacion_id] : [])])];
-      const [{ data: sitioCots }, { data: lote }, { data: fichas }] = await Promise.all([
-        idsCot.length ? sb.from("cotizaciones").select("id,total,vistas,pago_click_en,pagada,orden_id,transferencia_aviso_en,apartado_monto,apartado_pago_id,envio_paqueteria,cliente_nombre").in("id", idsCot) : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-        conv?.lote_id ? sb.from("mk_lotes").select("id,nombre,piezas,precio,estado,fotos,apartado_hasta").eq("id", conv.lote_id).maybeSingle() : Promise.resolve({ data: null }),
-        sb.from("mk_clientes").select("clave,nombre,telefono,email,calle,numero,colonia,cp,municipio,estado,referencias,notas,actualizada").or(`clave.eq.${t || "x"},clave.eq.${canal}`).limit(2),
-      ]);
       const cp = compras.get(t);
       const sitioPorId = new Map((sitioCots || []).map((c) => [String(c.id), c]));
       const cotizacion = conv?.cotizacion_id ? sitioPorId.get(String(conv.cotizacion_id)) || null : null;
