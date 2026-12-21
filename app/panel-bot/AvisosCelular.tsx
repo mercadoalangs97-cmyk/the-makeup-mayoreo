@@ -101,6 +101,16 @@ export function AvisosCelular({ token, compacto = false, alCambiar }: { token: s
           <button type="button" className="av-quitar" disabled={ocupado} onClick={() => void accion("quitar")}>Apagar</button>
         </p>
       )}
+      {estado === "activo" && (
+        <details style={{ marginTop: 6, fontSize: 13 }}>
+          <summary style={{ cursor: "pointer", padding: "6px 0" }}>¿Llegan, pero no aparecen en la pantalla?</summary>
+          {/android/i.test(navigator.userAgent) ? (
+            <p style={{ margin: "4px 0 0" }}>Deja presionado un aviso de este panel → <strong>Ajustes</strong> (o el engrane) → ponlo en <strong>Alerta</strong> y prende <strong>Mostrar como ventana emergente</strong> (en otros teléfonos: «Mostrar en pantalla»). En Samsung, si no ves esa opción: Ajustes → Notificaciones → Ajustes avanzados → prende <strong>Administrar categorías de notificaciones por aplicación</strong>.</p>
+          ) : (
+            <p style={{ margin: "4px 0 0" }}>En el iPhone: Ajustes → Notificaciones → busca este panel → prende <strong>Pantalla bloqueada</strong>, <strong>Centro de notificaciones</strong> y <strong>Tiras</strong>. Revisa también que no tengas puesto un modo de Concentración o No molestar.</p>
+          )}
+        </details>
+      )}
       {msg && <p className="av-msg">{msg}</p>}
     </div>
   );

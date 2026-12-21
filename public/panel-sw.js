@@ -12,7 +12,8 @@ self.addEventListener("push", (e) => {
     tag: d.tag || "panel",
     renotify: true,
     icon: "/panel-icono-192.png",
-    badge: "/panel-icono-192.png",
+    badge: "/panel-insignia.png", // silueta blanca sobre transparente: Android solo pinta la forma
+    vibrate: [200, 100, 200],
     data: { url: d.url || "/panel-bot" },
   }));
 });
