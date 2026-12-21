@@ -243,6 +243,17 @@ export function parcelDeLote(piezas: number): Paquete | null {
   return null; // 500 pz → coordinar por WhatsApp
 }
 
+// Pedido de más de 100 piezas (Alan, 21-dic-2026: el envío se cotiza, sin tarifa fija): cajas de 100 y una
+// más con lo que sobre. 200 pz = 2 cajas; 250 pz = 2 de 100 + 1 de 50.
+export function cajasDeLote(piezas: number): Paquete[] {
+  const p = Math.floor(Number(piezas) || 0);
+  const cajas: Paquete[] = [];
+  for (let resta = p; resta > 100; resta -= 100) cajas.push(parcelDeLote(100)!);
+  const resto = p > 100 ? p % 100 || 100 : p;
+  cajas.push(parcelDeLote(resto)!);
+  return cajas;
+}
+
 export function loteDeItemId(id: string): Lote | undefined {
   return id.startsWith("lote:") ? LOTES.find((l) => l.id === id.slice(5)) : undefined;
 }
@@ -274,8 +285,7 @@ export function parcelsDeItems(
   for (const it of items) {
     if (it.tipo === "lote") {
       const piezas = it.piezas ?? loteDeItemId(it.id)?.piezas ?? 0;
-      const caja = parcelDeLote(piezas);
-      if (caja) for (let i = 0; i < it.qty; i++) parcels.push(caja);
+      for (let i = 0; i < it.qty; i++) parcels.push(...cajasDeLote(piezas));
     } else if (/^prod:AC-(?!COS)/.test(it.id)) {
       // Esponjas, cepillos y brochas caben en la caja del lote; la cosmetiquera no.
       hayAccesorioChico = true;
