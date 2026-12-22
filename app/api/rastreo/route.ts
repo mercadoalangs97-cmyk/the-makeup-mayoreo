@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminSupabase } from "../../lib/supabase";
+import { entregaManoDe } from "../../lib/entregaMano";
 
 // Consulta pública del estado de un pedido. Para proteger los datos, exige
 // DOS piezas: el número de pedido (8 caracteres) Y el correo con el que compró.
@@ -63,8 +64,14 @@ export async function POST(req: Request) {
     texto = "Tu pedido va en camino 🚚";
   }
 
+  // En mano no hay paquetería: ni "va en camino" ni guía.
+  const enMano = Boolean(entregaManoDe(env));
+  if (enMano && o.enviado) texto = "Tu pedido ya se te entregó. ¡Gracias por tu compra!";
+  else if (enMano && o.preparado) texto = "Tu pedido ya está listo. Nos ponemos de acuerdo por WhatsApp para entregártelo.";
+
   return NextResponse.json({
     ok: true,
+    en_mano: enMano,
     pedido: String(o.id).slice(0, 8).toUpperCase(),
     etapa,
     texto,

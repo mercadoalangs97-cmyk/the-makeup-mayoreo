@@ -5,6 +5,7 @@ import Link from "next/link";
 import { fmx } from "../lib/lotes";
 
 type Estado = {
+  en_mano?: boolean;
   pedido: string;
   etapa: number;
   texto: string;
@@ -95,7 +96,7 @@ export default function RastreoClient() {
             {PASOS.map((p, i) => (
               <li key={p} className={i + 1 <= r.etapa ? "ok" : ""}>
                 <span>{i + 1 <= r.etapa ? "✓" : i + 1}</span>
-                {p}
+                {r.en_mano && i === 3 ? "Entregado" : p}
               </li>
             ))}
           </ol>

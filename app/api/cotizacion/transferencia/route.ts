@@ -1,3 +1,4 @@
+import { entregaManoDe } from "../../../lib/entregaMano";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createAdminSupabase, createServerSupabase } from "../../../lib/supabase";
@@ -132,12 +133,14 @@ export async function POST(req: Request) {
     estado: txt(g.estado),
   };
 
+  // Entrega en mano (21-dic-2026): no hay paquetería, así que no se le pide domicilio.
+  const enMano = entregaManoDe(cot.envio);
   const faltan: string[] = [];
   if (env.nombre.length < 3) faltan.push("nombre");
   if (env.telefono.length !== 10) faltan.push("telefono");
-  if (!env.calle) faltan.push("calle");
-  if (!env.numero) faltan.push("numero");
-  if (!env.colonia) faltan.push("colonia");
+  if (!enMano && !env.calle) faltan.push("calle");
+  if (!enMano && !env.numero) faltan.push("numero");
+  if (!enMano && !env.colonia) faltan.push("colonia");
   if (faltan.length && !body.permitirIncompleto) {
     return json({ error: "Faltan datos de envío.", faltan }, 400);
   }
@@ -168,6 +171,7 @@ export async function POST(req: Request) {
     metodo_pago: "transferencia",
     referencia_pago: txt(body.referencia).slice(0, 60) || null,
     ...(faltan.length ? { faltan_datos: faltan } : {}),
+    ...(enMano ? { entrega_mano: enMano } : {}),
     ...(origen ? { origen_visita: origen } : {}),
     factura: conFactura ? { pedida: true, iva, recargo_tarjeta: 0, forma: "transferencia" } : false,
   };

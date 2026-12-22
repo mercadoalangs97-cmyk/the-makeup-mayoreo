@@ -6,6 +6,7 @@ import { cotizarEnvioReal, filtrarPaqueterias,
 import { type Paquete } from "../../../lib/lotes";
 import { limpiarItems, resolverItems, type ItemCot } from "../../../lib/cotItems";
 import { fuenteValida } from "../../../lib/origen";
+import { limpiarEntregaMano } from "../../../lib/entregaMano";
 import { esBotAutorizado, usuarioBot } from "../../../lib/botAuth";
 
 // Crea una COTIZACIÓN desde la app de inventario (otro dominio → CORS abierto,
@@ -39,13 +40,13 @@ async function verificarUsuario(token: string | undefined) {
 }
 
 // Lo que la clienta tendrá que completar en el link antes de pagar.
-function faltanDelCliente(envio: Record<string, string>): string[] {
+function faltanDelCliente(envio: Record<string, string>, enMano = false): string[] {
   const falta: string[] = [];
-  if (!envio.calle || !envio.numero) falta.push("calle y número");
-  if (!envio.colonia) falta.push("colonia");
+  if (!enMano && (!envio.calle || !envio.numero)) falta.push("calle y número");
+  if (!enMano && !envio.colonia) falta.push("colonia");
   if (!envio.nombre) falta.push("nombre");
   if ((envio.telefono || "").length !== 10) falta.push("teléfono");
-  if (!envio.email) falta.push("correo");
+  if (!enMano && !envio.email) falta.push("correo");
   return falta;
 }
 
@@ -84,6 +85,8 @@ export async function POST(req: Request) {
     /** Contra entrega en CDMX/Edomex (bot, auditoría 3-dic-2026): sin paquetería ni costo de envío; se paga el
      *  10 % de anticipo por transferencia y el resto al entregar en el punto elegido. */
     contraEntrega?: { punto?: string };
+    /** Entrega en mano (panel, 21-dic-2026): cualquier lugar, sin paquetería ni costo, se paga completo antes. */
+    entregaMano?: { lugar?: string; nota?: string };
     /** De dónde llegó la clienta, si el bot lo sabe por su conversación (lib/origen.ts). */
     origen?: string;
   };
@@ -125,9 +128,12 @@ export async function POST(req: Request) {
   // Para COTIZAR el envío basta el C.P.: la paquetería cobra por zona, no por
   // calle. Lo demás (calle, número, correo) lo puede llenar la clienta en el
   // link antes de pagar, así no tiene que dar su domicilio por WhatsApp.
+  const enMano = body.entregaMano && !body.contraEntrega ? limpiarEntregaMano(body.entregaMano) : null;
+  if (body.entregaMano && !enMano) return json({ error: "Escribe en qué lugar se le entrega." }, 400);
+
   const faltan: string[] = [];
-  if (envio.cp.length !== 5) faltan.push("C.P. (5 dígitos)");
-  if (!envio.estado || !envio.ciudad) {
+  if (!enMano && envio.cp.length !== 5) faltan.push("C.P. (5 dígitos)");
+  if (!enMano && (!envio.estado || !envio.ciudad)) {
     faltan.push("estado y ciudad (se llenan solos al escribir el C.P.)");
   }
   if (envio.telefono && envio.telefono.length !== 10) {
@@ -191,7 +197,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    if (puntoCE) throw new Error("contra_entrega");
+    if (puntoCE || enMano) throw new Error("sin_paqueteria");
     if (!parcels.length) throw new Error("sin_caja");
     const todas = await cotizarEnvioReal(
       { cp: envio.cp, estado: envio.estado, ciudad: envio.ciudad, colonia: envio.colonia },
@@ -218,6 +224,13 @@ export async function POST(req: Request) {
     servicioCode = "contra-entrega";
     dias = null;
   }
+  if (enMano) {
+    costo = 0;
+    paqueteria = `Entrega en mano (${enMano.lugar})`;
+    servicio = "entrega-mano";
+    servicioCode = "entrega-mano";
+    dias = null;
+  }
   const total = subtotal - descuento + costo;
 
   const sb = createAdminSupabase();
@@ -231,7 +244,7 @@ export async function POST(req: Request) {
     cliente_nombre: (body.clienteNombre || envio.nombre).trim().slice(0, 60),
     // Guardamos la caja usada: al generar la guía se reutiliza la misma medida
     // con la que se cotizó, para que el costo no cambie.
-    envio: { ...envio, ...(paqueteUsado ? { paquete: paqueteUsado } : {}), ...(puntoCE ? { contra_entrega: puntoCE } : {}), ...(origen ? { origen_visita: origen } : {}) },
+    envio: { ...envio, ...(paqueteUsado ? { paquete: paqueteUsado } : {}), ...(puntoCE ? { contra_entrega: puntoCE } : {}), ...(enMano ? { entrega_mano: enMano } : {}), ...(origen ? { origen_visita: origen } : {}) },
     envio_costo: costo,
     envio_paqueteria: paqueteria,
     envio_servicio: servicio,
@@ -273,7 +286,7 @@ export async function POST(req: Request) {
       ok: true,
       id: idEditar,
       editada: true,
-      falta_cliente: faltanDelCliente(envio),
+      falta_cliente: faltanDelCliente(envio, Boolean(enMano)),
       lote: resuelto.items.map((i) => (i.qty > 1 ? i.qty + '× ' : '') + i.nombre).join(' + '),
       piezas: resuelto.piezasLote,
       subtotal,
@@ -282,8 +295,9 @@ export async function POST(req: Request) {
       envio_paqueteria: paqueteria,
       envio_dias: dias,
       total,
-      sin_envio: costo === 0 && !puntoCE,
+      sin_envio: costo === 0 && !puntoCE && !enMano,
       contra_entrega: puntoCE ?? null,
+      entrega_mano: enMano,
     });
   }
 
@@ -308,7 +322,7 @@ export async function POST(req: Request) {
   return json({
     ok: true,
     id,
-    falta_cliente: faltanDelCliente(envio),
+    falta_cliente: faltanDelCliente(envio, Boolean(enMano)),
     lote: resuelto.items.map((i) => (i.qty > 1 ? i.qty + '× ' : '') + i.nombre).join(' + '),
     piezas: resuelto.piezasLote,
     subtotal,
@@ -317,7 +331,8 @@ export async function POST(req: Request) {
     envio_paqueteria: paqueteria,
     envio_dias: dias,
     total,
-    sin_envio: costo === 0 && !puntoCE,
+    sin_envio: costo === 0 && !puntoCE && !enMano,
     contra_entrega: puntoCE ?? null,
+      entrega_mano: enMano,
   });
 }

@@ -5,6 +5,7 @@ import { compradorBloqueado, MENSAJE_BLOQUEO } from "../../../lib/antifraude";
 import { crearCobro, stripeConfigurado } from "../../../lib/stripe";
 import { itemsDeCotizacion, loteFisicoOcupado, resolverItems } from "../../../lib/cotItems";
 import { lotesAgotados } from "../../../lib/disponibilidad";
+import { entregaManoDe } from "../../../lib/entregaMano";
 import { SITE_URL } from "../../../lib/site";
 import { cargosFactura, facturaDisponible, facturaPedida } from "../../../lib/factura";
 
@@ -39,6 +40,11 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (!cot) {
     return NextResponse.json({ error: "Cotización no encontrada." }, { status: 404 });
+  }
+
+  // En mano no queda comprobante de una paquetería para defender un contracargo: se paga por transferencia.
+  if (entregaManoDe(cot.envio)) {
+    return NextResponse.json({ error: "Las entregas en persona se pagan por transferencia, con los datos de esta página." }, { status: 409 });
   }
 
   // Los precios SIEMPRE se recalculan del servidor (nunca se confía en el

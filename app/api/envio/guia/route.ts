@@ -10,6 +10,7 @@ import {
 } from "../../../lib/skydropx";
 import { parcelsDeItems } from "../../../lib/lotes";
 import { enviarCorreoGuia, type OrdenCorreo } from "../../../lib/email";
+import { entregaManoDe } from "../../../lib/entregaMano";
 import { esBotAutorizado, usuarioBot } from "../../../lib/botAuth";
 
 export const runtime = "nodejs";
@@ -138,6 +139,10 @@ export async function POST(req: Request) {
 
   const env = (await completarEnvio(supabase, orden)) as Record<string, string>;
   orden.envio = env;
+  const enMano = entregaManoDe(env);
+  if (enMano && body.accion !== "cancelar") {
+    return json({ error: `Este pedido se entrega en mano (${enMano.lugar}): no lleva guía.` }, 409);
+  }
   const destino = {
     cp: env.cp || "", estado: env.estado || "",
     ciudad: env.ciudad || "", colonia: env.colonia || "",

@@ -25,6 +25,7 @@ type ItemOrden = {
   foto?: string | null;
 };
 type Envio = {
+  entrega_mano?: { lugar?: string } | null; // se le entrega en persona, sin paquetería
   nombre?: string; telefono?: string; email?: string; calle?: string;
   numero?: string; colonia?: string; cp?: string; ciudad?: string;
   estado?: string; referencias?: string;
@@ -81,7 +82,7 @@ function tablaItems(items: ItemOrden[]): string {
 
 function bloqueEnvio(e: Envio | null): string {
   if (!e) return "";
-  const dir = [
+  const dir = e.entrega_mano?.lugar ? `Entrega en persona: ${e.entrega_mano.lugar}` : [
     `${e.calle || ""} ${e.numero || ""}`.trim(), e.colonia,
     e.cp ? `C.P. ${e.cp}` : "", e.ciudad, e.estado,
   ].filter(Boolean).join(", ");
@@ -131,7 +132,7 @@ export function htmlCliente(o: OrdenCorreo): string {
   const granTotal = Math.round((o.total + (coordinar ? 0 : envioCobrado) + ivaFac + recargoFac) * 100) / 100;
   const filaEnvio = coordinar
     ? totalRow("Envío", "Se coordina por WhatsApp")
-    : totalRow("Envío", envioCobrado === 0 ? "Gratis" : fmx(envioCobrado));
+    : totalRow("Envío", envioCobrado === 0 ? (o.envio?.entrega_mano?.lugar ? "Entrega en persona" : "Gratis") : fmx(envioCobrado));
   const filasFactura = fac
     ? totalRow("IVA 16 % (factura)", fmx(ivaFac)) + (recargoFac > 0 ? totalRow("Comisión bancaria del IVA", fmx(recargoFac)) : "")
     : "";
@@ -140,7 +141,9 @@ export function htmlCliente(o: OrdenCorreo): string {
     ? `<p style="text-align:center;margin:18px 0 0"><a href="${liga}" style="display:inline-block;background:${C.charcoal};color:#fff;text-decoration:none;padding:12px 24px;border-radius:999px;font-size:14px;font-weight:bold">🧾 Generar mi factura</a></p>
     <p style="color:${C.muted};font-size:12.5px;text-align:center;margin:6px 0 0">Tú misma la generas con tus datos fiscales, dentro del mes de tu compra.</p>`
     : "";
-  const mensajeEnvio = coordinar
+  const mensajeEnvio = o.envio?.entrega_mano?.lugar
+    ? `🤝 <b>Te lo entregamos en persona en ${o.envio.entrega_mano.lugar}</b>. Te escribimos por WhatsApp para confirmar día y hora.`
+    : coordinar
     ? `📲 <b>Te contactaremos por WhatsApp</b> para coordinar el envío y su costo. Si algún dato de arriba está mal, respóndenos este correo.`
     : `📦 <b>Tu pedido sale ${proximaSalida().etiqueta}</b> (hacemos envíos ${DIAS_ENVIO}). Te avisaremos por WhatsApp con tu número de guía. Si algún dato de arriba está mal, respóndenos este correo.`;
   const cuerpo = `
@@ -153,7 +156,7 @@ export function htmlCliente(o: OrdenCorreo): string {
       ${totalRow("Total pagado", fmx(granTotal), true)}
     </table>
     ${bloqueFactura}
-    <h3 style="color:${C.charcoal};font-size:15px;margin:22px 0 6px">📦 Tus datos de envío</h3>
+    <h3 style="color:${C.charcoal};font-size:15px;margin:22px 0 6px">${o.envio?.entrega_mano?.lugar ? "🤝 Tu entrega" : "📦 Tus datos de envío"}</h3>
     ${bloqueEnvio(o.envio)}
     <p style="color:${C.text};font-size:14px;margin:16px 0 0;background:${C.cream};padding:12px 14px;border-radius:10px">
       ${mensajeEnvio}
@@ -172,7 +175,7 @@ export function htmlNegocio(o: OrdenCorreo): string {
   const envioCobrado = o.envio?.costo_cobrado ?? 0;
   const filaEnvio = coordinar
     ? totalRow("Envío", "Coordinar por WhatsApp")
-    : totalRow("Envío cobrado", envioCobrado === 0 ? "Gratis" : fmx(envioCobrado));
+    : totalRow("Envío cobrado", envioCobrado === 0 ? (o.envio?.entrega_mano?.lugar ? "Entrega en persona" : "Gratis") : fmx(envioCobrado));
   const cuerpo = `
     <p style="color:${C.text};font-size:15px;margin:0 0 16px">Entró una venta web. Prepárala para envío:</p>
     ${tablaItems(o.items)}
@@ -183,7 +186,7 @@ export function htmlNegocio(o: OrdenCorreo): string {
       ${o.mp_fee != null ? totalRow("Comisión de la pasarela", "− " + fmx(o.mp_fee)) : ""}
       ${o.mp_neto != null ? totalRow("Neto recibido", fmx(o.mp_neto), true) : ""}
     </table>
-    <h3 style="color:${C.charcoal};font-size:15px;margin:22px 0 6px">📦 Enviar a</h3>
+    <h3 style="color:${C.charcoal};font-size:15px;margin:22px 0 6px">${o.envio?.entrega_mano?.lugar ? "🤝 Entregar en mano (sin guía)" : "📦 Enviar a"}</h3>
     ${bloqueEnvio(o.envio)}
     ${hayLote ? `<p style="color:${C.roseDk};font-size:14px;background:#fbeeec;padding:12px 14px;border-radius:10px;margin-top:14px">⚠️ Incluye lote(s): requiere preparación manual y descuento de inventario desde el panel.</p>` : ""}
     <p style="color:${C.muted};font-size:12px;margin-top:16px">Orden ${o.id}</p>`;

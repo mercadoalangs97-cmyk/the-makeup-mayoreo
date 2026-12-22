@@ -1,3 +1,4 @@
+import { entregaManoDe } from "../../../lib/entregaMano";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminSupabase, createServerSupabase } from "../../../lib/supabase";
@@ -81,7 +82,7 @@ function nombreDe(email: string | null | undefined) {
   return p ? p[0].toUpperCase() + p.slice(1) : "Equipo";
 }
 
-type MapaCompras = Map<string, { n: number; total: number; ultima: number; nombre: string | null; detalle: { total: number; fecha: number; que: string }[] }>;
+type MapaCompras = Map<string, { n: number; total: number; ultima: number; nombre: string | null; detalle: { total: number; fecha: number; que: string; mano?: string }[] }>;
 let comprasCache: { hasta: number; p: Promise<MapaCompras> } | null = null;
 
 /** Igual que leerComprasPorTelefono, pero recordada 60 s (y una sola lectura aunque lleguen varias peticiones juntas). */
@@ -95,15 +96,15 @@ function comprasPorTelefono(sb: Sb): Promise<MapaCompras> {
 /** Compras pagadas en la web y por el bot, agrupadas por teléfono a 10 dígitos. */
 async function leerComprasPorTelefono(sb: Sb): Promise<MapaCompras> {
   const { data } = await sb.from("ordenes_web").select("id,total,wpp,envio,fecha_pago,creado_en,cliente,items").eq("status", "pagado").order("creado_en", { ascending: false }).limit(1000);
-  const m = new Map<string, { n: number; total: number; ultima: number; nombre: string | null; detalle: { total: number; fecha: number; que: string }[] }>();
+  const m = new Map<string, { n: number; total: number; ultima: number; nombre: string | null; detalle: { total: number; fecha: number; que: string; mano?: string }[] }>();
   for (const o of data || []) {
     const env = (o.envio || {}) as Record<string, unknown>;
     const t = tel10(o.wpp) || tel10(env.telefono);
     if (t.length !== 10) continue;
     const fecha = Number(o.fecha_pago || o.creado_en) || 0;
     const que = ((o.items || []) as { nombre?: string; ref?: string; qty?: number }[]).map((i) => `${(i.qty ?? 1) > 1 ? i.qty + "× " : ""}${i.nombre || i.ref}`).join(" + ");
-    const x = m.get(t) || { n: 0, total: 0, ultima: 0, nombre: (o.cliente as string | null) || null, detalle: [] as { total: number; fecha: number; que: string }[] };
-    x.n++; x.total += Number(o.total) || 0; x.ultima = Math.max(x.ultima, fecha); x.detalle.push({ total: Number(o.total) || 0, fecha, que });
+    const x = m.get(t) || { n: 0, total: 0, ultima: 0, nombre: (o.cliente as string | null) || null, detalle: [] as { total: number; fecha: number; que: string; mano?: string }[] };
+    x.n++; x.total += Number(o.total) || 0; x.ultima = Math.max(x.ultima, fecha); x.detalle.push({ total: Number(o.total) || 0, fecha, que, mano: entregaManoDe(env)?.lugar || String(env.contra_entrega || "") || undefined });
     m.set(t, x);
   }
   return m;

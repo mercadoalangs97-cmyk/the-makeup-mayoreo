@@ -119,7 +119,9 @@ export default function CotizacionPago({ c }: { c: CotData }) {
   }, []);
   const [datos, setDatos] = useState(c.yaTiene);
   // (17-dic-2026) Tarjeta con Stripe (página de pago de Stripe; nunca vemos la tarjeta). Contra entrega no se cobra así.
-  const conTarjeta = ACEPTA_TARJETA && !/^contra entrega/i.test(c.envioPaqueteria || "");
+  // Entrega en mano (21-dic-2026): tampoco; sin guía no hay con qué defender un contracargo.
+  const enMano = /^entrega en mano/i.test(c.envioPaqueteria || "");
+  const conTarjeta = ACEPTA_TARJETA && !enMano && !/^contra entrega/i.test(c.envioPaqueteria || "");
   const [cambiandoFactura, setCambiandoFactura] = useState(false);
   async function cambiarFactura(quiere: boolean) {
     if (cambiandoFactura) return;
@@ -174,9 +176,7 @@ export default function CotizacionPago({ c }: { c: CotData }) {
   }
   // Si la cotización se armó solo con el C.P., aquí completa lo que falta.
   const faltaDireccion =
-    !c.yaTiene.calle ||
-    !c.yaTiene.numero ||
-    !c.yaTiene.colonia ||
+    (!enMano && (!c.yaTiene.calle || !c.yaTiene.numero || !c.yaTiene.colonia)) ||
     !c.yaTiene.nombre ||
     c.yaTiene.telefono.replace(/\D/g, "").length !== 10;
   const set = (k: keyof typeof datos) => (v: string) =>
@@ -276,7 +276,9 @@ export default function CotizacionPago({ c }: { c: CotData }) {
             {c.nombre ? `Hola ${c.nombre}, esto es lo tuyo` : "Tu cotización"}
           </h1>
           <p className="cot-sub">
-            {faltaDireccion
+            {faltaDireccion && enMano
+              ? "Te lo entregamos en persona. Solo falta tu nombre y tu teléfono."
+              : faltaDireccion
               ? "Tu envío ya está cotizado con tu código postal. Solo falta a dónde te lo mandamos."
               : "Ya está todo listo: solo elige cómo pagar. No tienes que llenar ningún formulario."}
           </p>
@@ -348,11 +350,11 @@ export default function CotizacionPago({ c }: { c: CotData }) {
           )}
           <div className="cot-d-row">
             <span>
-              Envío{c.envioPaqueteria ? ` · ${c.envioPaqueteria}` : ""}
-              {c.ciudad ? ` a ${c.ciudad}` : ""}
+              {enMano ? c.envioPaqueteria : `Envío${c.envioPaqueteria ? ` · ${c.envioPaqueteria}` : ""}`}
+              {c.ciudad && !enMano ? ` a ${c.ciudad}` : ""}
               {c.envioDias != null ? ` (${c.envioDias} días hábiles)` : ""}
             </span>
-            <b>{c.envioCosto > 0 ? fmx(c.envioCosto) : /^contra entrega/i.test(c.envioPaqueteria) ? "Sin costo" : "Por confirmar"}</b>
+            <b>{c.envioCosto > 0 ? fmx(c.envioCosto) : enMano || /^contra entrega/i.test(c.envioPaqueteria) ? "Sin costo" : "Por confirmar"}</b>
           </div>
           {c.factura.pedida && (
             <div className="cot-d-row">
@@ -461,11 +463,17 @@ export default function CotizacionPago({ c }: { c: CotData }) {
 
         {!c.pagada && faltaDireccion && (
           <div className="cot-form">
-            <div className="cot-form-tit">📍 ¿A dónde te lo enviamos?</div>
+            <div className="cot-form-tit">{enMano ? "🤝 ¿A quién se lo entregamos?" : "📍 ¿A dónde te lo enviamos?"}</div>
             <p className="cot-form-sub">
-              El costo del envío ya no cambia — lo calculamos con tu C.P.{" "}
-              {c.cp && <b>{c.cp}</b>}
-              {c.ciudad ? `, ${c.ciudad}` : ""}.
+              {enMano ? (
+                <>Te confirmamos por WhatsApp el día y la hora.</>
+              ) : (
+                <>
+                  El costo del envío ya no cambia — lo calculamos con tu C.P.{" "}
+                  {c.cp && <b>{c.cp}</b>}
+                  {c.ciudad ? `, ${c.ciudad}` : ""}.
+                </>
+              )}
             </p>
 
             <label className="cot-lb" htmlFor="f-nombre">
@@ -480,6 +488,7 @@ export default function CotizacionPago({ c }: { c: CotData }) {
               autoComplete="name"
             />
 
+            {!enMano && (<>
             <div className="cot-row">
               <div>
                 <label className="cot-lb" htmlFor="f-calle">
@@ -519,9 +528,10 @@ export default function CotizacionPago({ c }: { c: CotData }) {
               placeholder="Centro"
               autoComplete="address-level3"
             />
+            </>)}
 
             <label className="cot-lb" htmlFor="f-tel">
-              Teléfono (para la paquetería)
+              {enMano ? "Teléfono" : "Teléfono (para la paquetería)"}
             </label>
             <input
               id="f-tel"
@@ -548,6 +558,7 @@ export default function CotizacionPago({ c }: { c: CotData }) {
               autoComplete="email"
             />
 
+            {!enMano && (<>
             <label className="cot-lb" htmlFor="f-ref">
               Referencias <span className="cot-opt">(opcional)</span>
             </label>
@@ -558,6 +569,7 @@ export default function CotizacionPago({ c }: { c: CotData }) {
               onChange={(e) => set("referencias")(e.target.value)}
               placeholder="Casa blanca, portón negro"
             />
+            </>)}
           </div>
         )}
 
@@ -791,14 +803,14 @@ export default function CotizacionPago({ c }: { c: CotData }) {
         )}
 
         <div className="cot-pagos">
-          {ACEPTA_TARJETA && <span>💳 Tarjeta de crédito o débito</span>}
+          {conTarjeta && <span>💳 Tarjeta de crédito o débito</span>}
           <span>🏦 Transferencia SPEI</span>
           <span>🏪 Depósito en OXXO y tiendas</span>
         </div>
         <p className="cot-mp">
-          {ACEPTA_TARJETA
+          {conTarjeta
             ? "El pago con tarjeta lo procesa Stripe: nosotros nunca vemos los datos de tu tarjeta. Por transferencia o depósito pagas directo a nuestra cuenta."
-            : "Pagas directo a nuestra cuenta. En cuanto vemos tu pago te confirmamos por WhatsApp y preparamos tu envío."}
+            : "Pagas directo a nuestra cuenta. En cuanto vemos tu pago te confirmamos por WhatsApp y preparamos tu pedido."}
         </p>
         {!ACEPTA_TARJETA && (
           <p className="co-aviso-pasarela" style={{ marginTop: 10 }}>

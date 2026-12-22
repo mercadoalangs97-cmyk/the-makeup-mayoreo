@@ -70,7 +70,7 @@ const duracion = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000))
 const nombreOpinion = (n?: string | null) => { const p = (n || "").replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/)[0] || ""; return p.length >= 3 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : ""; };
 /** Lo más reciente que compró, si es una sola cosa ("Lote de 10 piezas (L-1220)"). */
 const compraOpinion = (d?: { fecha: number; que: string }[] | null) => { const u = [...(d || [])].sort((a, b) => b.fecha - a.fecha)[0]?.que || ""; return u.includes(" + ") || u.length > 80 ? "" : u; };
-type Compras = { n: number; total: number; ultima: number; detalle: { total: number; fecha: number; que: string }[] } | null;
+type Compras = { n: number; total: number; ultima: number; detalle: { total: number; fecha: number; que: string; mano?: string }[] } | null;
 
 // Etapas del CRM (las calcula el servidor con lo que ya se sabe de cada chat).
 // Embudo (26-oct-2026): una etapa por conversación; el orden es el del tablero.
@@ -1275,7 +1275,7 @@ export default function PanelBot() {
               <div className="bloque">
                 <h4>Compras {hilo.compras ? `· ${hilo.compras.n} · ${fmx(hilo.compras.total)}` : ""}</h4>
                 {!hilo.compras && <p className="nota">Sin compras registradas con este teléfono.</p>}
-                {hilo.compras?.detalle.map((d, i) => <div key={i} className="compra">{new Date(d.fecha).toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", year: "2-digit" })} · {fmx(d.total)} · {d.que}</div>)}
+                {hilo.compras?.detalle.map((d, i) => <div key={i} className="compra">{new Date(d.fecha).toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", year: "2-digit" })} · {fmx(d.total)} · {d.que}{d.mano ? <b> · 🤝 en mano: {d.mano}</b> : null}</div>)}
                 <button onClick={() => setOpinion({ nombre: nombreOpinion(ficha.nombre || hilo.conversacion?.nombre), compra: compraOpinion(hilo.compras?.detalle) })}>⭐ Link de opinión</button>
               </div>
 
