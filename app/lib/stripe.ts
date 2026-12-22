@@ -20,12 +20,33 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const API = "https://api.stripe.com/v1";
 
+// Quita lo que se cuela al pegar la clave en Vercel: espacios, saltos, comillas,
+// caracteres invisibles o el nombre de la variable ("STRIPE_SECRET_KEY=sk_…").
+export function limpiarClave(v: string | undefined): string {
+  return (v || "")
+    .replace(/[\s\u200B-\u200D\u2060\uFEFF"'`\u201C\u201D\u2018\u2019]/g, "")
+    .replace(/^STRIPE_[A-Z_]+[=:]/, "");
+}
+function claveSecreta(): string {
+  return limpiarClave(process.env.STRIPE_SECRET_KEY);
+}
 export function stripeConfigurado(): boolean {
-  const k = process.env.STRIPE_SECRET_KEY || "";
-  return /^(sk|rk)_(live|test)_/.test(k);
+  return /^(sk|rk)_(live|test)_[A-Za-z0-9_]+$/.test(claveSecreta());
 }
 export function stripeModoPrueba(): boolean {
-  return (process.env.STRIPE_SECRET_KEY || "").includes("_test_");
+  return claveSecreta().includes("_test_");
+}
+/** Qué hay guardado como clave, SIN revelar nada de ella: solo el tipo. */
+export function tipoDeClave(): string {
+  const k = claveSecreta();
+  if (!k) return "vacia";
+  if (stripeConfigurado()) return stripeModoPrueba() ? "secreta_de_prueba" : "secreta_real";
+  if (/[•*…]|\.{3}/.test(k)) return "tapada";
+  if (/^pk_/.test(k)) return "publicable";
+  if (/^whsec_/.test(k)) return "del_webhook";
+  if (/^mk_/.test(k)) return "id_de_la_clave";
+  if (/^acct_/.test(k)) return "id_de_la_cuenta";
+  return "desconocida";
 }
 
 // Codifica un objeto anidado como form-urlencoded al estilo de Stripe:
@@ -54,7 +75,7 @@ export async function stripeApi<T = Record<string, unknown>>(
   datos?: Record<string, unknown>,
   opciones?: { idempotencia?: string }
 ): Promise<T> {
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = claveSecreta();
   if (!key) throw new Error("Falta STRIPE_SECRET_KEY");
   const cuerpo = datos ? aForm(datos).join("&") : "";
   const url = metodo === "GET" && cuerpo ? `${API}${ruta}?${cuerpo}` : `${API}${ruta}`;

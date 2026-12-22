@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminSupabase } from "../../../lib/supabase";
-import { stripeApi, stripeConfigurado, verificarFirma } from "../../../lib/stripe";
+import { limpiarClave, stripeApi, stripeConfigurado, tipoDeClave, verificarFirma } from "../../../lib/stripe";
 import { procesarPagoAprobado } from "../../../lib/procesarPago";
 
 export const runtime = "nodejs";
@@ -72,9 +72,9 @@ async function aprobar(sesionId: string) {
 }
 
 export async function POST(req: Request) {
-  if (!stripeConfigurado()) return NextResponse.json({ ok: false, reason: "stripe_no_configurado" });
+  if (!stripeConfigurado()) return NextResponse.json({ ok: false, reason: "stripe_no_configurado", clave: tipoDeClave() });
   const cuerpo = await req.text();
-  const secreto = process.env.STRIPE_WEBHOOK_SECRET || "";
+  const secreto = limpiarClave(process.env.STRIPE_WEBHOOK_SECRET);
   if (!verificarFirma(cuerpo, req.headers.get("stripe-signature"), secreto)) {
     return NextResponse.json({ ok: false, reason: "firma_invalida" }, { status: 400 });
   }
