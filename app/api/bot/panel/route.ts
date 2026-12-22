@@ -497,6 +497,8 @@ export async function POST(req: Request) {
     // (3-dic-2026, Bloque 2) Indicarle al bot, retomar con indicación, mensajes programados, avisos y collage.
     indicar: "/admin/indicar", retomar: "/admin/retomar", programar: "/admin/programar", "programado-cancelar": "/admin/programado-cancelar",
     "lote-nuevo": "/admin/lote-nuevo", "no-molestar": "/admin/no-molestar", collage: "/admin/collage",
+    // (22-dic-2026) Llamadas: horarios con botones.
+    cita: "/admin/cita",
   };
   const ruta = rutas[accion];
   if (!ruta) return j({ error: "acción desconocida" }, 400);

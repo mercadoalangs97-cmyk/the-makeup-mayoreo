@@ -4,6 +4,7 @@
  *  - "🔴 En tu control": la conversación está escalada y la clienta escribió (cada mensaje nuevo vuelve a avisar).
  *  - "💬 Mensaje nuevo": la clienta espera respuesta (misma regla que la campana "sin responder" del panel:
  *    con el bot atendiendo, solo si pasaron 10 min sin que contestara).
+ *  - "📞 pidió videollamada": tocar el aviso abre el chat con los horarios para escoger.
  * Avisa una vez por mensaje: la llave es canal + hora del último mensaje de la clienta (en mk_config "panel_push_avisados").
  */
 import { NextResponse } from "next/server";
@@ -15,7 +16,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const CLAVE = "panel_push_avisados";
-type Fila = { canal_id: string; nombre: string | null; telefono: string | null; estado: string; ultimo_cliente_en: string | null; ultimo_bot_en: string | null; ignoradaEn: unknown };
+type Cita = { tipo: string; pedida: string | null; en?: string; estado: string };
+type Tema = { motivo: string; fecha: string; abierta?: boolean; cerradaEn?: string };
+type Fila = { canal_id: string; nombre: string | null; telefono: string | null; estado: string; ultimo_cliente_en: string | null; ultimo_bot_en: string | null; ignoradaEn: unknown; cita?: Cita | null; escalaciones?: Tema[] | null; escalacion?: Tema | null };
 
 /** Igual que sinResponderDesde() de app/panel-bot/page.tsx. */
 function esperando(c: Fila, ahora: number): boolean {
@@ -24,6 +27,26 @@ function esperando(c: Fila, ahora: number): boolean {
   const ms = ahora - Date.parse(c.ultimo_cliente_en);
   if (c.estado === "bot" && (ms < 10 * 60_000 || ms > 24 * 3600_000)) return false;
   return ms <= 7 * 24 * 3600_000;
+}
+
+const nombre = (c: Fila) => c.nombre || c.telefono || "Clienta";
+const urlChat = (c: Fila) => `/panel-bot#c=${encodeURIComponent(c.canal_id)}`;
+const cuandoCita = (iso: string) => new Date(iso).toLocaleString("es-MX", { timeZone: "America/Mexico_City", weekday: "long", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+/** Llamada o videollamada (22-dic-2026): por escoger horario, o la clienta aceptó el que se le ofreció. */
+function avisoCita(c: Fila): { llave: string; aviso: Aviso } | null {
+  const cita = c.cita;
+  if (!cita || c.ignoradaEn) return null;
+  const abiertos = c.escalaciones?.length ? c.escalaciones.filter((t) => !t.cerradaEn) : c.escalacion?.abierta ? [c.escalacion] : [];
+  const tema = abiertos.find((t) => t.motivo === "llamada");
+  if (cita.estado === "por-elegir" && tema) return {
+    llave: `llamada:${c.canal_id}:${tema.fecha}`,
+    aviso: { titulo: `📞 ${nombre(c)} pidió ${cita.tipo}`, cuerpo: `${cita.pedida ? `Para el ${cuandoCita(cita.pedida)}` : "No dijo hora"}. Toca para escoger el horario.`, url: urlChat(c), tag: `llamada:${c.canal_id}` },
+  };
+  if (cita.estado === "confirmada" && cita.en && cita.en !== cita.pedida && Date.parse(cita.en) > Date.now()) return {
+    llave: `llamada-ok:${c.canal_id}:${cita.en}`,
+    aviso: { titulo: `✅ ${nombre(c)} aceptó la ${cita.tipo}`, cuerpo: `Queda para el ${cuandoCita(cita.en)}`, url: urlChat(c), tag: `llamada:${c.canal_id}` },
+  };
+  return null;
 }
 
 export async function GET(req: Request) {
@@ -36,29 +59,32 @@ export async function GET(req: Request) {
 
   const ahora = Date.now();
   const { data, error } = await createAdminSupabase().from("mk_conversaciones")
-    .select("canal_id,nombre,telefono,estado,ultimo_cliente_en,ultimo_bot_en,ignoradaEn:resumen->ignoradaEn")
+    .select("canal_id,nombre,telefono,estado,ultimo_cliente_en,ultimo_bot_en,ignoradaEn:resumen->ignoradaEn,cita:resumen->cita,escalaciones:resumen->escalaciones,escalacion:resumen->escalacion")
     .gte("ultimo_cliente_en", new Date(ahora - 7 * 24 * 3600_000).toISOString())
     .order("ultimo_cliente_en", { ascending: false }).limit(300);
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
   const pendientes = new Map<string, Fila>();
+  const citas = new Map<string, Aviso>();
   for (const c of (data || []) as Fila[]) {
+    const cita = avisoCita(c);
+    if (cita) citas.set(cita.llave, cita.aviso);
     if (esperando(c, ahora)) pendientes.set(`${c.canal_id}:${c.ultimo_cliente_en}`, c);
   }
 
   const antes = new Set(await leerConfigJson<string[]>(CLAVE, []));
   const nuevos = [...pendientes].filter(([k]) => !antes.has(k)).map(([, v]) => v);
   // Lo que ya no está pendiente se olvida; así, si vuelve a pasar, se avisa otra vez.
-  await guardarConfigJson(CLAVE, [...pendientes.keys()]);
-  if (!nuevos.length) return NextResponse.json({ ok: true, nuevos: 0 });
+  await guardarConfigJson(CLAVE, [...pendientes.keys(), ...citas.keys()]);
+  // Las llamadas van siempre sueltas: hay que escoger la hora.
+  const avisos: Aviso[] = [...citas].filter(([k]) => !antes.has(k)).map(([, a]) => a);
+  if (!nuevos.length && !avisos.length) return NextResponse.json({ ok: true, nuevos: 0 });
 
-  const nombre = (c: Fila) => c.nombre || c.telefono || "Clienta";
-  const avisos: Aviso[] = [];
   // Hasta 3 avisos sueltos por vuelta; más que eso, uno solo con el resumen.
   if (nuevos.length <= 3) {
     for (const c of nuevos) avisos.push(c.estado === "escalada"
-      ? { titulo: `🔴 En tu control · ${nombre(c)}`, cuerpo: "Te escribió y está esperando que le contestes", url: `/panel-bot#c=${encodeURIComponent(c.canal_id)}`, tag: c.canal_id }
-      : { titulo: `💬 ${nombre(c)}`, cuerpo: "Mensaje nuevo: espera respuesta", url: `/panel-bot#c=${encodeURIComponent(c.canal_id)}`, tag: c.canal_id });
+      ? { titulo: `🔴 En tu control · ${nombre(c)}`, cuerpo: "Te escribió y está esperando que le contestes", url: urlChat(c), tag: c.canal_id }
+      : { titulo: `💬 ${nombre(c)}`, cuerpo: "Mensaje nuevo: espera respuesta", url: urlChat(c), tag: c.canal_id });
   } else {
     const esc = nuevos.filter((c) => c.estado === "escalada").length;
     const partes = [esc && `${esc} en tu control`, nuevos.length - esc && `${nuevos.length - esc} sin responder`].filter(Boolean);

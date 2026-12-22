@@ -2,6 +2,7 @@
 import { LOTES } from "@/app/lib/lotes";
 import LinkOpinion from "./LinkOpinion";
 import { AvisosCelular, pushActivo } from "./AvisosCelular";
+import ElegirCita, { CitaAgendada, type Cita } from "./ElegirCita";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -158,7 +159,7 @@ const NOMBRE_PLANTILLA: Record<string, string> = {
   opinion: "Pedir opinión", lista_espera: "Ya hay lo que esperaba", saludo: "Saludo", cotizacion_web: "Pedido de la página",
   recompra: "Lotes nuevos (recompra)", apartado: "Recordatorio de apartado", pidio_tiempo: "Pidió tiempo (48 h)", retomar: "Retomar",
 };
-type ResumenB2 = { plantillasSugeridas?: PlantillaSug[]; escalacion?: { motivo: string; resumen: string; fecha: string; abierta?: boolean; vence?: string } | null; escalaciones?: Tema[]; indicacion?: { texto: string; en: string; por: string } | null; optOutEn?: string | null; optOutCita?: string | null };
+type ResumenB2 = { plantillasSugeridas?: PlantillaSug[]; escalacion?: { motivo: string; resumen: string; fecha: string; abierta?: boolean; vence?: string } | null; escalaciones?: Tema[]; indicacion?: { texto: string; en: string; por: string } | null; optOutEn?: string | null; optOutCita?: string | null; cita?: Cita | null };
 /** Temas abiertos (con la lista nueva o, en chats de antes, la escalación única). */
 function temasAbiertos(cv: Conv | null | undefined): Tema[] {
   const r = (cv?.resumen ?? {}) as ResumenB2;
@@ -1095,6 +1096,11 @@ export default function PanelBot() {
                         ))}
                       </div>
                     )}
+                    {((cv?.resumen ?? {}) as ResumenB2).cita?.estado === "por-elegir" && temasAbiertos(cv).some((t) => t.motivo === "llamada") && (
+                      <ElegirCita key={`${sel}${((cv?.resumen ?? {}) as ResumenB2).cita?.pedida ?? ""}`} canalId={sel} tipo={((cv?.resumen ?? {}) as ResumenB2).cita!.tipo} pedir={accion}
+                        elegir={(codigo) => accionChat(sel, { accion: "cita", codigo }, "📞 Listo")} />
+                    )}
+                    <CitaAgendada cita={((cv?.resumen ?? {}) as ResumenB2).cita} />
                     {temasAbiertos(cv).length > 0 && (
                       <div className="pb-banda b2-temas">
                         <b>Temas para el equipo ({temasAbiertos(cv).length}):</b>
