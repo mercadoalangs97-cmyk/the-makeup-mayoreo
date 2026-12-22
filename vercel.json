@@ -22,6 +22,10 @@
     {
       "path": "/api/cron/avisos-panel",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/comisiones",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

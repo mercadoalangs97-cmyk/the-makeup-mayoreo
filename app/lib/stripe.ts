@@ -147,6 +147,9 @@ export async function crearCobro(p: {
     cancel_url: p.cancelar,
     metadata: md,
     payment_intent_data: {
+      // Sin esto Stripe captura "después" y avisa el pago antes de calcular su
+      // comisión: el pedido quedaba con comisión $0 (CP3E8X, 21-dic-2026).
+      capture_method: "automatic",
       description: `The Makeup · ${p.ref}`,
       metadata: md,
     },
