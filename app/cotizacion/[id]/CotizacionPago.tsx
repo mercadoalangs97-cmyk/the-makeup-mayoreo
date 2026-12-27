@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LOTES, fmx, PPU_REFERENCIA, WPP } from "../../lib/lotes";
 import { imgOpt } from "../../lib/img";
@@ -66,7 +66,14 @@ export type CotData = {
   };
 };
 
-export default function CotizacionPago({ c }: { c: CotData }) {
+/** Cada cuánto se revisa si cambió, con la página a la vista, y cuánto tiempo seguido como máximo. */
+const REVISAR_CADA_MS = 15_000;
+const REVISAR_MAX_MS = 30 * 60_000;
+
+export default function CotizacionPago({ inicial }: { inicial: CotData }) {
+  const [c, setC] = useState(inicial);
+  const cRef = useRef(inicial);
+  const [cambio, setCambio] = useState("");
   const [err, setErr] = useState("");
   const [yendo, setYendo] = useState(false);
   // El link se manda por WhatsApp, asi que muchas clientas lo abren DENTRO de
@@ -118,6 +125,59 @@ export default function CotizacionPago({ c }: { c: CotData }) {
     } catch {}
   }, []);
   const [datos, setDatos] = useState(c.yaTiene);
+  // (26-dic-2026) La página se actualiza sola: el bot cambia la cotización en el mismo link y la clienta seguía
+  // viendo el total anterior. Se cambian los datos sin recargar, para no borrarle lo que ya escribió.
+  const vuelta = useRef(0);
+  const actualizar = useCallback(async () => {
+    const esta = ++vuelta.current;
+    try {
+      const res = await fetch(`/api/cotizacion/datos?id=${encodeURIComponent(cRef.current.id)}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const n = (await res.json()) as CotData;
+      if (esta !== vuelta.current) return; // ya hay una consulta más nueva
+      const a = cRef.current;
+      if (!n?.id || n.id !== a.id || JSON.stringify(n) === JSON.stringify(a)) return;
+      cRef.current = n;
+      setC(n);
+      // Lo que ella escribió manda; solo se llena lo vacío o lo que venía de la cotización.
+      setDatos((d) => {
+        const r = { ...d };
+        for (const k of Object.keys(n.yaTiene) as (keyof typeof d)[]) {
+          if (n.yaTiene[k] && (!d[k].trim() || d[k] === a.yaTiene[k])) r[k] = n.yaTiene[k];
+        }
+        return r;
+      });
+      if (n.pagada || n.loteNoDisponible) setCambio("");
+      else if (n.total !== a.total) setCambio(`Actualizamos tu cotización: tu total ahora es ${fmx(n.total)} (antes ${fmx(a.total)}).`);
+      else if (JSON.stringify(n.lineas) !== JSON.stringify(a.lineas)) setCambio("Actualizamos tu cotización con el cambio. El total es el mismo.");
+    } catch {
+      // Sin internet: se queda como está y se vuelve a intentar.
+    }
+  }, []);
+  useEffect(() => {
+    let desde = Date.now();
+    const alVolver = () => {
+      if (document.visibilityState !== "visible") return;
+      desde = Date.now();
+      void actualizar();
+    };
+    // Regresó con "atrás" desde el pago: el botón se quedaba en "Abriendo el pago…".
+    const alMostrar = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setYendo(false);
+      alVolver();
+    };
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible" && !cRef.current.pagada && Date.now() - desde < REVISAR_MAX_MS) void actualizar();
+    }, REVISAR_CADA_MS);
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("pageshow", alMostrar);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("pageshow", alMostrar);
+    };
+  }, [actualizar]);
   // (17-dic-2026) Tarjeta con Stripe (página de pago de Stripe; nunca vemos la tarjeta). Contra entrega no se cobra así.
   // Entrega en mano (21-dic-2026): tampoco; sin guía no hay con qué defender un contracargo.
   const enMano = /^entrega en mano/i.test(c.envioPaqueteria || "");
@@ -154,10 +214,11 @@ export default function CotizacionPago({ c }: { c: CotData }) {
       const res = await fetch("/api/cotizacion/pagar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: c.id, datos }),
+        body: JSON.stringify({ id: c.id, datos, total: c.total }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.init_point) {
+        if (data.cambio) await actualizar();
         setErr(data.error || "No se pudo abrir el pago con tarjeta. Intenta de nuevo o paga por transferencia.");
         setYendo(false);
         return;
@@ -179,6 +240,8 @@ export default function CotizacionPago({ c }: { c: CotData }) {
     (!enMano && (!c.yaTiene.calle || !c.yaTiene.numero || !c.yaTiene.colonia)) ||
     !c.yaTiene.nombre ||
     c.yaTiene.telefono.replace(/\D/g, "").length !== 10;
+  // Si el formulario ya estaba a la vista, no se le quita mientras escribe.
+  const [conFormulario] = useState(faltaDireccion);
   const set = (k: keyof typeof datos) => (v: string) =>
     setDatos((d) => ({ ...d, [k]: v }));
 
@@ -269,6 +332,14 @@ export default function CotizacionPago({ c }: { c: CotData }) {
 
   return (
     <div className="cot-wrap">
+      <div className="cot-cambio-zona" role="status">
+        {cambio && (
+          <div className="cot-cambio">
+            <span>🔄 {cambio}</span>
+            <button type="button" onClick={() => setCambio("")}>Entendido</button>
+          </div>
+        )}
+      </div>
       <div className="cot-card">
         <div className="cot-head">
           <span className="cot-eyebrow">Cotización {c.id}</span>
@@ -461,7 +532,7 @@ export default function CotizacionPago({ c }: { c: CotData }) {
           </div>
         )}
 
-        {!c.pagada && faltaDireccion && (
+        {!c.pagada && (faltaDireccion || conFormulario) && (
           <div className="cot-form">
             <div className="cot-form-tit">{enMano ? "🤝 ¿A quién se lo entregamos?" : "📍 ¿A dónde te lo enviamos?"}</div>
             <p className="cot-form-sub">

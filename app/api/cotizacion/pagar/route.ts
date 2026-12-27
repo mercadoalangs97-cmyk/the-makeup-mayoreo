@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     );
   }
 
-  let body: { id?: string; datos?: Record<string, string>; device_id?: string };
+  let body: { id?: string; datos?: Record<string, string>; device_id?: string; total?: number };
   try {
     body = await req.json();
   } catch {
@@ -168,6 +168,15 @@ export async function POST(req: Request) {
   // Factura (18-dic-2026): más IVA y, por pagar con tarjeta, la comisión del banco sobre ese IVA.
   const conFactura = facturaPedida(cot) && facturaDisponible();
   const cargos = conFactura ? cargosFactura(subtotalConDescuento + envioCosto) : { iva: 0, recargoTarjeta: 0 };
+
+  // Se cobra solo el total que ella tiene a la vista: si la cotización cambió con la página abierta, primero lo ve.
+  const totalHoy = Math.round((subtotalConDescuento + envioCosto + cargos.iva) * 100) / 100;
+  if (typeof body.total === "number" && Math.abs(body.total - totalHoy) > 0.01) {
+    return NextResponse.json(
+      { error: `Tu cotización cambió: el total ahora es $${totalHoy.toLocaleString("es-MX")}. Revísala y vuelve a tocar pagar.`, cambio: true },
+      { status: 409 }
+    );
+  }
 
   const ordenId = randomUUID();
   const ahora = Date.now();
