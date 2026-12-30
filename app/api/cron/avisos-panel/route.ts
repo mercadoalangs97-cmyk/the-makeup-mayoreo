@@ -6,10 +6,13 @@
  *    con el bot atendiendo, solo si pasaron 10 min sin que contestara).
  *  - "📞 pidió videollamada": tocar el aviso abre el chat con los horarios para escoger.
  * Avisa una vez por mensaje: la llave es canal + hora del último mensaje de la clienta (en mk_config "panel_push_avisados").
+ *
+ * Corre 1,440 veces al día, así que cada lectura de más se nota (29-dic-2026): las dos claves de configuración se leen
+ * juntas, solo se piden las conversaciones que pueden dar aviso y la lista de avisados se guarda solo si cambió.
  */
 import { NextResponse } from "next/server";
 import { createAdminSupabase } from "../../../lib/supabase";
-import { enviarAviso, guardarConfigJson, leerConfigJson, suscripciones, type Aviso } from "../../../lib/push";
+import { CLAVE_SUBS, enviarAviso, guardarConfigJson, leerConfigsJson, type Aviso, type Suscripcion } from "../../../lib/push";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,27 +58,44 @@ export async function GET(req: Request) {
     console.warn(`[avisos-panel] rechazado: ${secret ? "clave distinta" : "falta CRON_SECRET"}`);
     return NextResponse.json({ ok: false }, { status: 401 });
   }
-  if (!(await suscripciones()).length) return NextResponse.json({ ok: true, sinCelulares: true });
+  const config = await leerConfigsJson([CLAVE_SUBS, CLAVE]);
+  if (!((config[CLAVE_SUBS] as Suscripcion[] | null) ?? []).length) return NextResponse.json({ ok: true, sinCelulares: true });
 
   const ahora = Date.now();
-  const { data, error } = await createAdminSupabase().from("mk_conversaciones")
-    .select("canal_id,nombre,telefono,estado,ultimo_cliente_en,ultimo_bot_en,ignoradaEn:resumen->ignoradaEn,cita:resumen->cita,escalaciones:resumen->escalaciones,escalacion:resumen->escalacion")
-    .gte("ultimo_cliente_en", new Date(ahora - 7 * 24 * 3600_000).toISOString())
+  const desde = (h: number) => new Date(ahora - h * 3600_000).toISOString();
+  // De los últimos 7 días, solo lo que puede dar aviso: las que no lleva el bot, las del bot de las últimas 24 h
+  // (después ya no se avisa, ver esperando()) y las que tienen llamada.
+  const sb = createAdminSupabase();
+  const { data, error } = await sb.from("mk_conversaciones")
+    .select("canal_id,nombre,telefono,estado,ultimo_cliente_en,ultimo_bot_en,ignoradaEn:resumen->ignoradaEn,cita:resumen->cita")
+    .gte("ultimo_cliente_en", desde(7 * 24))
+    .or(`estado.not.in.(bot,pausada),ultimo_cliente_en.gte.${desde(24)},resumen->cita.not.is.null`)
     .order("ultimo_cliente_en", { ascending: false }).limit(300);
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  const filas = (data || []) as Fila[];
+
+  // Los temas escalados pesan y solo se ocupan para las llamadas por escoger horario.
+  const porElegir = filas.filter((c) => c.cita?.estado === "por-elegir" && !c.ignoradaEn);
+  if (porElegir.length) {
+    const t = await sb.from("mk_conversaciones").select("canal_id,escalaciones:resumen->escalaciones,escalacion:resumen->escalacion").in("canal_id", porElegir.map((c) => c.canal_id));
+    if (t.error) return NextResponse.json({ ok: false, error: t.error.message }, { status: 500 });
+    const temas = new Map((t.data || []).map((x) => [x.canal_id as string, x]));
+    for (const c of porElegir) Object.assign(c, temas.get(c.canal_id));
+  }
 
   const pendientes = new Map<string, Fila>();
   const citas = new Map<string, Aviso>();
-  for (const c of (data || []) as Fila[]) {
+  for (const c of filas) {
     const cita = avisoCita(c);
     if (cita) citas.set(cita.llave, cita.aviso);
     if (esperando(c, ahora)) pendientes.set(`${c.canal_id}:${c.ultimo_cliente_en}`, c);
   }
 
-  const antes = new Set(await leerConfigJson<string[]>(CLAVE, []));
+  const antes = new Set((config[CLAVE] as string[] | null) ?? []);
   const nuevos = [...pendientes].filter(([k]) => !antes.has(k)).map(([, v]) => v);
   // Lo que ya no está pendiente se olvida; así, si vuelve a pasar, se avisa otra vez.
-  await guardarConfigJson(CLAVE, [...pendientes.keys(), ...citas.keys()]);
+  const lista = [...pendientes.keys(), ...citas.keys()];
+  if (lista.length !== antes.size || lista.some((k) => !antes.has(k))) await guardarConfigJson(CLAVE, lista);
   // Las llamadas van siempre sueltas: hay que escoger la hora.
   const avisos: Aviso[] = [...citas].filter(([k]) => !antes.has(k)).map(([, a]) => a);
   if (!nuevos.length && !avisos.length) return NextResponse.json({ ok: true, nuevos: 0 });

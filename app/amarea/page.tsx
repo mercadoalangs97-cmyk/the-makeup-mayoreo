@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { fetchProductosTienda, ordenarCategorias } from "../lib/productos";
+import { ordenarCategorias } from "../lib/productos";
+import { fetchProductosTienda } from "../lib/productosTienda";
 import { SITE_URL } from "../lib/site";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";

@@ -8,7 +8,7 @@
 import webpush, { type PushSubscription } from "web-push";
 import { createAdminSupabase } from "./supabase";
 
-const CLAVE_SUBS = "panel_push_subs";
+export const CLAVE_SUBS = "panel_push_subs";
 
 export interface Suscripcion { endpoint: string; keys: { p256dh: string; auth: string }; quien: string; equipo: string; creado: string }
 export interface Aviso { titulo: string; cuerpo: string; url: string; tag: string }
@@ -19,6 +19,11 @@ const listo = () => Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PR
 export async function leerConfigJson<T>(clave: string, porDefecto: T): Promise<T> {
   const { data } = await createAdminSupabase().from("mk_config").select("valor").eq("clave", clave).maybeSingle();
   return ((data?.valor as T) ?? porDefecto);
+}
+/** Varias claves en una sola lectura. La que no exista no viene. */
+export async function leerConfigsJson(claves: string[]): Promise<Record<string, unknown>> {
+  const { data } = await createAdminSupabase().from("mk_config").select("clave,valor").in("clave", claves);
+  return Object.fromEntries((data ?? []).map((x) => [String(x.clave), x.valor as unknown]));
 }
 export async function guardarConfigJson(clave: string, valor: unknown): Promise<void> {
   const { error } = await createAdminSupabase().from("mk_config").upsert({ clave, valor, actualizado: new Date().toISOString() }, { onConflict: "clave" });

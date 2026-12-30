@@ -43,7 +43,7 @@ export function nombreCorto(p: {
   return [p.nombre, p.variante].filter((x) => x && String(x).trim()).join(" · ");
 }
 
-const COLS =
+export const COLS_PRODUCTO =
   "sku,nombre,nombre_seo,marca,categoria,variante,precio_mxn,stock,stock_min,foto,notas,barcode,mayoreo_precio,mayoreo_desde,mayoreo_familia,mayoreo_nota";
 
 // Las marcas vienen inconsistentes en la base (e.l.f. / e.l.f. Skin /
@@ -74,8 +74,6 @@ export function ordenarCategorias(cats: string[]): string[] {
   });
 }
 
-// Trae los productos elegibles para la tienda AMARÉA:
-// con foto del bucket product-photos Y stock > 0.
 /**
  * SKUs para el sitemap: TODOS los que tienen foto, con o sin stock.
  *
@@ -101,37 +99,6 @@ export async function fetchSkusSitemap(): Promise<string[]> {
   return (data ?? []).map((p) => p.sku as string);
 }
 
-export async function fetchProductosTienda(): Promise<{
-  productos: Producto[];
-  error: string | null;
-}> {
-  if (!supabasePublicConfigurado()) {
-    return {
-      productos: [],
-      error:
-        "Falta NEXT_PUBLIC_SUPABASE_ANON_KEY en .env.local (lectura de catalogo).",
-    };
-  }
-  const supabase = createServerSupabase();
-  const { data, error } = await supabase
-    .from("productos")
-    .select(COLS)
-    .like("foto", "%product-photos%")
-    .gt("stock", 0)
-    .order("categoria", { ascending: true })
-    .order("nombre", { ascending: true });
-
-  if (error) {
-    return { productos: [], error: error.message };
-  }
-
-  const productos: Producto[] = (data ?? []).map((p) => ({
-    ...p,
-    marcaNorm: normalizaMarca(p.marca),
-  }));
-  return { productos, error: null };
-}
-
 export async function fetchProductoPorSku(
   sku: string
 ): Promise<{ producto: Producto | null; error: string | null }> {
@@ -141,7 +108,7 @@ export async function fetchProductoPorSku(
   const supabase = createServerSupabase();
   const { data, error } = await supabase
     .from("productos")
-    .select(COLS)
+    .select(COLS_PRODUCTO)
     .eq("sku", sku)
     .maybeSingle();
 

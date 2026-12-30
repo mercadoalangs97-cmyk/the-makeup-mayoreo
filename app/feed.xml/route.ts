@@ -1,4 +1,5 @@
-import { fetchProductosTienda, nombreDisplay } from "../lib/productos";
+import { nombreDisplay } from "../lib/productos";
+import { fetchProductosTienda } from "../lib/productosTienda";
 import { SITE_URL, SITE_NAME } from "../lib/site";
 import { imgOpt } from "../lib/img";
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { fetchProductosTienda } from "./lib/productos";
+import { fetchProductosTienda } from "./lib/productosTienda";
 import { favoritosSemana } from "./lib/favoritos";
 import { opinionesPublicadas } from "./lib/opiniones";
 import { lotesAgotados } from "./lib/disponibilidad";

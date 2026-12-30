@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   fetchProductoPorSku,
-  fetchProductosTienda,
   fetchFotosProducto,
   extrasFicha,
   variantesDe,
@@ -10,6 +9,7 @@ import {
   tituloFicha,
   descripcionFicha,
 } from "../../lib/productos";
+import { fetchProductosTienda } from "../../lib/productosTienda";
 import { SITE_URL, SITE_NAME } from "../../lib/site";
 import { imgOpt } from "../../lib/img";
 import SiteHeader from "../../components/SiteHeader";
