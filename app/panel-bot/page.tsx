@@ -971,13 +971,13 @@ export default function PanelBot() {
           {!avisosOn && <button className="avisos" onClick={activarAvisos} title="Activar sonido y avisos">🔈<span className="txt-largo"> Activar avisos</span></button>}
           <span className="solo-ancho">modo <b>{modo}</b></span>
           <button className="solo-ancho" onClick={async () => { const n = modo === "auto" ? "copiloto" : "auto"; if (await accion({ accion: "modo", modo: n })) setModo(n); }}>cambiar</button>
-          <button className="solo-ancho" onClick={() => { borrarCache(); sb?.auth.signOut(); }}>salir</button>
+          <button className="solo-ancho" onClick={() => { borrarCache(); sb?.auth.signOut({ scope: "local" }); }}>salir</button>
           <details className="pb-menu solo-movil">
             <summary>⋯</summary>
             <div>
               <span>modo <b>{modo}</b></span>
               <button onClick={async () => { const n = modo === "auto" ? "copiloto" : "auto"; if (await accion({ accion: "modo", modo: n })) setModo(n); }}>cambiar a {modo === "auto" ? "copiloto" : "auto"}</button>
-              <button onClick={() => { borrarCache(); sb?.auth.signOut(); }}>salir</button>
+              <button onClick={() => { borrarCache(); sb?.auth.signOut({ scope: "local" }); }}>salir</button>
             </div>
           </details>
         </span>
@@ -1525,7 +1525,7 @@ export default function PanelBot() {
               <button type="button" className={tab === "ajustes" ? "on" : ""} onClick={() => { setMasMovil(false); setTab("ajustes"); cargarConfig(); }}><span className="ico" aria-hidden>⚙️</span>Ajustes</button>
               <button type="button" onClick={() => { setMasMovil(false); setOpinion({}); }}><span className="ico" aria-hidden>⭐</span>Link de opinión</button>
               {!avisosOn && <button type="button" onClick={() => { setMasMovil(false); activarAvisos(); }}><span className="ico" aria-hidden>🔈</span>Activar avisos</button>}
-              <button type="button" onClick={() => { borrarCache(); sb?.auth.signOut(); }}><span className="ico" aria-hidden>🚪</span>Salir</button>
+              <button type="button" onClick={() => { borrarCache(); sb?.auth.signOut({ scope: "local" }); }}><span className="ico" aria-hidden>🚪</span>Salir</button>
             </div>
             <p className="modo">El bot está en modo <b>{modo}</b>. Se cambia en el menú ⋯ de arriba.</p>
           </div>
