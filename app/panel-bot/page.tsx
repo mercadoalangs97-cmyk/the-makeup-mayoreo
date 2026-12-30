@@ -5,6 +5,7 @@ import { AvisosCelular, pushActivo } from "./AvisosCelular";
 import ElegirCita, { CitaAgendada, type Cita } from "./ElegirCita";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import InputNumero from "@/app/components/InputNumero";
 
 // Panel del bot vendedor: conversaciones de WhatsApp y Telegram, propuestas
 // por aprobar (modo copiloto), lotes con foto y cotizaciones del bot. Entra
@@ -243,8 +244,8 @@ function NuevoLote({ subir, crear, ocupado }: { subir: (f: File) => Promise<stri
       <div className="campos">
         <div className="fila">
           <label>Tipo<select value={tipo} onChange={(e) => { setTipo(e.target.value); ponerLista(e.target.value, piezas); }}><option value="mixto">Surtido</option><option value="labiales">Labiales</option><option value="elf">Solo e.l.f.</option></select></label>
-          <label>Piezas<input type="number" inputMode="numeric" min={1} max={1000} value={piezas} onChange={(e) => { setPiezas(e.target.value); ponerLista(tipo, e.target.value); }} /></label>
-          <label>Precio<input type="number" inputMode="numeric" min={1} value={precio} onChange={(e) => setPrecio(e.target.value)} /></label>
+          <label>Piezas<InputNumero inputMode="numeric" min={1} max={1000} value={piezas} onChange={(e) => { setPiezas(e.target.value); ponerLista(tipo, e.target.value); }} /></label>
+          <label>Precio<InputNumero inputMode="numeric" min={1} value={precio} onChange={(e) => setPrecio(e.target.value)} /></label>
         </div>
         {tipo !== "elf" && <div className="marcas">{MARCAS_LOTE.map((m) => <label key={m}><input type="checkbox" checked={marcas.includes(m)} onChange={() => setMarcas((v) => v.includes(m) ? v.filter((x) => x !== m) : [...v, m])} /> {m}</label>)}</div>}
         {error && <p className="error" role="alert">{error}</p>}
@@ -1581,7 +1582,7 @@ function Ajustes({ config, accion, recargar, ocupado }: { config: Config; accion
           Al 80 % llega un aviso a Telegram; al 100 % el bot deja de usar la IA por el resto del día y los chats pasan al equipo.
         </p>
         <label>Tope diario (USD):{" "}
-          <input type="number" min={0} max={500} step={1} value={tope} onChange={(e) => setTope(e.target.value)} style={{ width: 90 }} />
+          <InputNumero min={0} max={500} step={1} value={tope} onChange={(e) => setTope(e.target.value)} style={{ width: 90 }} />
         </label>{" "}
         <button className="primario" disabled={ocupado || Number(tope) === config.tope_ia_usd || !(Number(tope) >= 0)} onClick={() => guardar("tope_ia_usd", Number(tope), "Tope de IA guardado")}>Guardar tope</button>
       </div>
@@ -1590,7 +1591,7 @@ function Ajustes({ config, accion, recargar, ocupado }: { config: Config; accion
         <h3>Recompra</h3>
         <p>A las clientas que compraron hace estos días el bot las invita a ver los lotes nuevos (una vez por compra, de lunes a sábado de 10 a 19 h, nunca a quien pidió no recibir mensajes o tiene una cotización o apartado abiertos). Vacío = 30 días.</p>
         <label>Días después de la compra:{" "}
-          <input type="number" min={7} max={180} step={1} value={recompra} placeholder="30" onChange={(e) => setRecompra(e.target.value)} style={{ width: 90 }} />
+          <InputNumero min={7} max={180} step={1} value={recompra} placeholder="30" onChange={(e) => setRecompra(e.target.value)} style={{ width: 90 }} />
         </label>{" "}
         <button className="primario" disabled={ocupado || (recompra !== "" && !(Number(recompra) >= 7 && Number(recompra) <= 180)) || String(config.recompra_dias ?? "") === recompra} onClick={() => guardar("recompra_dias", recompra === "" ? 0 : Number(recompra), "Días de recompra guardados")}>Guardar</button>
       </div>
