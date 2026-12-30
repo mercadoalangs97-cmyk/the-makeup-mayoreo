@@ -12,7 +12,7 @@
 import { forwardRef, useEffect, useRef, useState, type ChangeEvent, type FocusEvent, type InputHTMLAttributes } from "react";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
-  /** Solo enteros (cantidades, piezas). Si no se dice, se deduce de step >= 1. */
+  /** Solo enteros (cantidades, piezas): teclado sin punto. */
   entero?: boolean;
 };
 
@@ -23,7 +23,8 @@ const InputNumero = forwardRef<HTMLInputElement, Props>(function InputNumero(
   { value, onChange, onFocus, onBlur, entero, min, max, step, placeholder, inputMode, ...resto },
   ref,
 ) {
-  const soloEnteros = entero ?? (step !== undefined && step !== "any" && Number(step) >= 1 && Number.isInteger(Number(step)));
+  // Los decimales solo se quitan si se pide `entero`: un step de 1 o de 50 no impide escribir 45.5, igual que antes.
+  const soloEnteros = !!entero;
   const negativos = min === undefined || Number(min) < 0;
   const [texto, setTexto] = useState(() => aTexto(value));
   const enfocado = useRef(false);
