@@ -241,7 +241,7 @@ function htmlGuiaCliente(o: OrdenCorreo, g: DatosGuia): string {
        </p>`
     : `<p style="text-align:center;color:${C.muted};font-size:13px;margin:16px 0 0">Rastrea tu envío en el sitio de ${paq} con tu número de guía.</p>`;
   const cuerpo = `
-    <p style="color:${C.text};font-size:15px;margin:0 0 16px">¡Hola ${nombre}! Tu pedido ya está en camino. 🚚</p>
+    <p style="color:${C.text};font-size:15px;margin:0 0 16px">¡Hola ${nombre}! Ya está lista la guía de tu pedido. El rastreo empieza a mostrar movimiento cuando la paquetería reciba tu paquete.</p>
     <table role="presentation" style="width:100%;border-collapse:collapse;background:${C.cream};border-radius:10px">
       <tr><td style="padding:14px 16px">
         <div style="color:${C.muted};font-size:12px">Paquetería</div>
@@ -259,7 +259,7 @@ function htmlGuiaCliente(o: OrdenCorreo, g: DatosGuia): string {
       con tu número de pedido ${pedidoNum(o.id)} y tu correo.
     </p>
     <p style="color:${C.muted};font-size:12px;margin-top:10px">Si algún dato es incorrecto, respóndenos este correo lo antes posible.</p>`;
-  return envoltura(marca, "🚚 ¡Tu pedido va en camino!", `Pedido ${pedidoNum(o.id)}`, cuerpo);
+  return envoltura(marca, "📦 ¡Tu guía ya está lista!", `Pedido ${pedidoNum(o.id)}`, cuerpo);
 }
 
 // ---- Correo de SOLICITUD DE OPINIÓN (a los ~7 días de la compra) ----
@@ -362,7 +362,7 @@ export async function enviarCorreoGuia(o: OrdenCorreo, g: DatosGuia): Promise<vo
     await resend.emails.send({
       from: `${marca} <${EMAIL_NEGOCIO}>`,
       to: o.email,
-      subject: `🚚 Tu pedido ${pedidoNum(o.id)} va en camino · ${marca}`,
+      subject: `📦 La guía de tu pedido ${pedidoNum(o.id)} ya está lista · ${marca}`,
       html: htmlGuiaCliente(o, g),
     });
   } catch (err) {
